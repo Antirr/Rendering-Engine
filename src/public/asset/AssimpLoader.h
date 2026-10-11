@@ -1,0 +1,20 @@
+#pragma once
+
+#include <string>
+#include <assimp/scene.h>
+#include "rendering/Mesh.h"
+#include "rendering/Model.h"
+
+namespace Core
+{
+    class AssimpLoader
+    {
+        public:
+            static Model loadModel(const std::string& path);
+
+        private:
+            static void processNode(aiNode* node, const aiScene* scene, std::vector<Mesh>& meshes);
+            static Mesh processMesh(aiMesh *mesh, const aiScene *scene);
+    };
+}
+
