@@ -11,12 +11,19 @@ namespace Core
         private:
             std::vector<Vertex> vertices;
             std::vector<GLuint> indices;
-            GLuint VAO;
-            GLuint VBO;
-            GLuint EBO;
+            GLuint VAO = 0;
+            GLuint VBO = 0;
+            GLuint EBO = 0;
 
         public:
             Mesh(std::vector<Vertex> vertices, std::vector<GLuint> indices);
+            ~Mesh();
+
+            Mesh(const Mesh&) = delete;
+            Mesh& operator=(const Mesh&) = delete;
+            Mesh(Mesh&& other) noexcept;
+            Mesh& operator=(Mesh&& other) noexcept;
+
             void render();
             static Mesh generateQuad();
 

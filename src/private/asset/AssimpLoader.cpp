@@ -22,7 +22,7 @@ namespace Core
         std::vector<Mesh> meshes;
         processNode(scene->mRootNode, scene, meshes);
 
-        return Model(meshes);
+        return Model(std::move(meshes));
     }
 
     void AssimpLoader::processNode(aiNode *node, const aiScene *scene, std::vector<Mesh>& meshes)

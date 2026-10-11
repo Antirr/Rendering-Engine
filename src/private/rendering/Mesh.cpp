@@ -1,10 +1,19 @@
 #include "rendering/Mesh.h"
 
+#include "core/Math.h"
+
 namespace Core
 {
     Mesh::Mesh(std::vector<Vertex> vertices, std::vector<GLuint> indices) : vertices(vertices), indices(indices)
     {
         setupBuffers();
+    }
+
+    Mesh::~Mesh()
+    {
+        if (EBO) glDeleteBuffers(1, &EBO);
+        if (VBO) glDeleteBuffers(1, &VBO);
+        if (VAO) glDeleteVertexArrays(1, &VAO);
     }
 
     void Mesh::setupBuffers()
@@ -26,36 +35,58 @@ namespace Core
         glBindVertexArray(0);
     }
 
+    Mesh::Mesh(Mesh&& other) noexcept : vertices(std::move(other.vertices)), indices(std::move(other.indices)),
+            VAO(std::exchange(other.VAO, 0)), VBO(std::exchange(other.VBO, 0)), EBO(std::exchange(other.EBO, 0))
+    {
+    }
+
+    Mesh& Mesh::operator=(Mesh&& other) noexcept
+    {
+        if (this != &other)
+        {
+            if (EBO) glDeleteBuffers(1, &EBO);
+            if (VBO) glDeleteBuffers(1, &VBO);
+            if (VAO) glDeleteVertexArrays(1, &VAO);
+
+            vertices = std::move(other.vertices);
+            indices = std::move(other.indices);
+            VAO = std::exchange(other.VAO, 0);
+            VBO = std::exchange(other.VBO, 0);
+            EBO = std::exchange(other.EBO, 0);
+        }
+        return *this;
+    }
+
     Mesh Mesh::generateQuad()
     {
-        const glm::vec3 pos[] =
+        const Vector3 pos[] =
         {
-                glm::vec3(-1.0f, -1.0f, 0.0f),
-                glm::vec3(1.0f, -1.0f, 0.0f),
-                glm::vec3(-1.0f, 1.0f, 0.0f),
-                glm::vec3(1.0f, -1.0f, 0.0f),
-                glm::vec3(1.0f, 1.0f, 0.0f),
-                glm::vec3(-1.0f, 1.0f, 0.0f),
+                Vector3(-1.0f, -1.0f, 0.0f),
+                Vector3(1.0f, -1.0f, 0.0f),
+                Vector3(-1.0f, 1.0f, 0.0f),
+                Vector3(1.0f, -1.0f, 0.0f),
+                Vector3(1.0f, 1.0f, 0.0f),
+                Vector3(-1.0f, 1.0f, 0.0f),
         };
 
-        const glm::vec3 normals[] =
+        const Vector3 normals[] =
         {
-                glm::vec3(0.0f, 0.0f, 1.0f),
-                glm::vec3(0.0f, 0.0f, 1.0f),
-                glm::vec3(0.0f, 0.0f, 1.0f),
-                glm::vec3(0.0f, 0.0f, 1.0f),
-                glm::vec3(0.0f, 0.0f, 1.0f),
-                glm::vec3(0.0f, 0.0f, 1.0f)
+                Vector3(0.0f, 0.0f, 1.0f),
+                Vector3(0.0f, 0.0f, 1.0f),
+                Vector3(0.0f, 0.0f, 1.0f),
+                Vector3(0.0f, 0.0f, 1.0f),
+                Vector3(0.0f, 0.0f, 1.0f),
+                Vector3(0.0f, 0.0f, 1.0f)
         };
 
-        const glm::vec2 uvs[] =
+        const Vector2 uvs[] =
         {
-                glm::vec2(0, 0),
-                glm::vec2(1, 0),
-                glm::vec2(0, 1),
-                glm::vec2(1, 0),
-                glm::vec2(1, 1),
-                glm::vec2(0, 1)
+                Vector2(0, 0),
+                Vector2(1, 0),
+                Vector2(0, 1),
+                Vector2(1, 0),
+                Vector2(1, 1),
+                Vector2(0, 1)
         };
         const std::vector<GLuint> indices = {0, 1, 2, 3, 4, 5};
 

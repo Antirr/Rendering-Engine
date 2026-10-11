@@ -38,6 +38,14 @@ add_executable(RenderingEngine
         src/public/rendering/Model.h
         src/private/rendering/Texture.cpp
         src/public/rendering/Texture.h
+        src/private/core/Application.cpp
+        src/public/core/Application.h
+        src/private/rendering/Shader.cpp
+        src/public/rendering/Shader.h
+        src/private/rendering/Material.cpp
+        src/public/rendering/Material.h
+        src/public/core/Math.h
+        src/public/core/Types.h
 )
 
 target_include_directories(RenderingEngine PRIVATE
