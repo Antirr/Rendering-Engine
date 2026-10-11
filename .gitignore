@@ -20,6 +20,11 @@ CMakeLists.txt.user
 # JetBrains / CLion
 .idea/
 
+# Vendored imgui: only the library sources are needed
+src/external/imgui/examples/
+src/external/imgui/docs/
+src/external/imgui/.github/
+
 # Visual Studio
 .vs/
 *.user
