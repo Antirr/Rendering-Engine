@@ -9,6 +9,7 @@ find_package(glfw3 CONFIG REQUIRED)
 find_package(glm CONFIG REQUIRED)
 find_package(assimp CONFIG REQUIRED)
 find_package(Stb REQUIRED)
+find_package(flecs CONFIG REQUIRED)
 
 set(ASSET_SRC ${PROJECT_SOURCE_DIR}/assets)
 set(SHADER_SRC ${PROJECT_SOURCE_DIR}/shaders)
@@ -58,6 +59,7 @@ target_link_libraries(RenderingEngine PRIVATE
         glfw
         glm::glm
         assimp::assimp
+        flecs::flecs
 )
 target_compile_definitions(RenderingEngine PRIVATE GLM_FORCE_LEFT_HANDED)
 
