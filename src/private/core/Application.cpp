@@ -14,6 +14,7 @@
 #include "../../public/ecs/components/window/WindowHandle.h"
 #include "ecs/components/ActiveCamera.h"
 #include "ecs/components/Camera.h"
+#include "ecs/components/Scene.h"
 #include "ecs/components/editor/EditorCamera.h"
 #include "ecs/components/rendering/MeshRenderer.h"
 #include "ecs/components/rendering/SpriteRenderer.h"
@@ -141,9 +142,10 @@ namespace Core
         world->import<ECS::RenderModule>();
         world->import<ECS::EditorModule>();
 
-        auto root = world->entity("Scene");
+        auto sceneRoot = world->entity("Scene")
+            .set(ECS::Scene{"OpenGlTest"});
 
-        buildOpenGlScene(*world, root);
+        buildOpenGlScene(*world, sceneRoot);
     }
 
     void Application::run()

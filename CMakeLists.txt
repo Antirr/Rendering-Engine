@@ -50,6 +50,7 @@ add_executable(RenderingEngine
         src/public/ecs/Phases.h
         src/public/ecs/components/window/WindowHandle.h
         src/public/ecs/components/window/WindowSize.h
+        src/public/ecs/components/Scene.h
         src/public/ecs/components/WorldTransform.h
         src/public/ecs/components/Transform.h
         src/public/ecs/components/Camera.h
@@ -60,6 +61,9 @@ add_executable(RenderingEngine
         src/public/ecs/components/rendering/MeshRenderer.h
         src/public/ecs/components/editor/EditorState.h
         src/public/ecs/components/editor/EditorCamera.h
+        src/public/ecs/components/editor/EditorPanel.h
+        src/public/ecs/components/editor/EditorPanelFlags.h
+        src/public/ecs/components/editor/InspectionDrawer.h
         src/public/ecs/components/editor/EditorOnly.h
         src/private/ecs/modules/PhasesModule.cpp
         src/public/ecs/modules/PhasesModule.h
@@ -73,6 +77,8 @@ add_executable(RenderingEngine
         src/public/ecs/modules/ImGuiModule.h
         src/private/ecs/modules/EditorModule.cpp
         src/public/ecs/modules/EditorModule.h
+        src/public/ecs/DefaultPanels.cpp
+        src/public/ecs/DefaultPanels.h
 )
 
 target_include_directories(RenderingEngine PRIVATE

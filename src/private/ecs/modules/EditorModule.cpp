@@ -5,55 +5,97 @@
 #include <glm/gtc/quaternion.hpp>
 
 #include "imgui.h"
+#include "imgui_internal.h"
+#include "ecs/DefaultPanels.h"
 #include "ecs/Phases.h"
 #include "ecs/components/Camera.h"
+#include "ecs/components/Scene.h"
 #include "ecs/components/Transform.h"
 #include "ecs/components/editor/EditorCamera.h"
 #include "ecs/components/editor/EditorOnly.h"
+#include "ecs/components/editor/EditorPanel.h"
+#include "ecs/components/editor/EditorPanelFlags.h"
 #include "ecs/components/editor/EditorState.h"
+#include "ecs/components/editor/InspectionDrawer.h"
 #include "ecs/components/window/WindowHandle.h"
 #include "ecs/components/window/WindowSize.h"
+#include "ecs/modules/ImGuiModule.h"
 #include "ecs/modules/PhasesModule.h"
 #include "ecs/modules/TransformModule.h"
 #include "ecs/modules/WindowModule.h"
 
 namespace Core::ECS
 {
-    struct TestPanel {};
-
     EditorModule::EditorModule(flecs::world &world)
     {
         world.import<PhasesModule>();
         world.import<WindowModule>();
+        world.import<ImGuiModule>();
         world.import<TransformModule>();
 
         world.module<EditorModule>();
 
         world.component<EditorCamera>().add(flecs::Singleton);
+        world.component<EditorPanel>();
+        world.component<InspectorDrawer>();
 
         world.set<EditorState>({});
         world.set<EditorCamera>({});
 
+        world.component<Transform>().set(InspectorDrawer{});
+
         auto editor = world.entity("editor").add<EditorOnly>();
 
-        auto panelBase = world.prefab("PanelBase");
+        auto panelBase = world.prefab("PanelBase")
+            .set(EditorPanel{})
+            .set(PanelFlags{ImGuiWindowFlags_NoCollapse});
 
-        auto imGuiPrefab = world.prefab("ImguiPrefab")
+        auto hierarchyPrefab = world.prefab("HierarchyPanel")
             .is_a(panelBase)
-            .add<TestPanel>();
+            .set(EditorPanel{"Hierarchy"});
 
-        world.entity("Test_IMGui")
+        auto inspectorPrefab = world.prefab("InspectorPanel")
+            .is_a(panelBase)
+            .set(EditorPanel{"Inspector"});
+
+        world.entity("Hierarchy")
             .child_of(editor)
-            .is_a(imGuiPrefab)
+            .is_a(hierarchyPrefab)
             .add<EditorOnly>();
 
-        world.system("DrawBars")
-            .kind<Phases::EditorUI>()
-            .with<TestPanel>()
-            .each([](flecs::entity entity)
+        world.entity("Inspector")
+            .child_of(editor)
+            .is_a(inspectorPrefab)
+            .set(EditorPanel{"Inspector", PanelType::Inspector})
+            .add<EditorOnly>();
+
+        world.system<const Scene>("UpdateScene")
+            .kind(flecs::OnLoad)
+            .each([](flecs::iter& iter, size_t entityIdx, const Scene& loadedScene)
             {
-                ImGui::Begin(entity.name().c_str());
-                ImGui::Text("Hello :)");
+                auto& editorState = iter.world().get_mut<EditorState>();
+                editorState.scene = iter.entity(entityIdx);
+            });
+
+        world.system<EditorPanel, const PanelFlags>("DrawPanels")
+            .kind<Phases::EditorUI>()
+            .each([](flecs::entity entity, EditorPanel& panel, const PanelFlags& flags)
+            {
+                if (!panel.open) return;
+
+                if (ImGui::Begin(panel.title.c_str(), &panel.open, flags.flags))
+                {
+                    switch (panel.panelType) {
+                        case Hierarchy:
+                            Editor::Panels::drawHierarchy(entity);
+                            break;
+                        case Inspector:
+                            Editor::Panels::drawInspector(entity);
+                            break;
+                        default:;
+                    }
+                }
+
                 ImGui::End();
             });
 

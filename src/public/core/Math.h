@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cmath>
 #include <glm/glm.hpp>
 #include <glm/ext/matrix_float4x4.hpp>
 #include <glm/detail/type_quat.hpp>
@@ -40,6 +41,13 @@ namespace Core
         inline float Dot(Vector3 a, Vector3 b)
         {
             return glm::dot(Normalize(a), b);
+        }
+
+        inline float wrapAngle(float degrees)
+        {
+            degrees = std::fmod(degrees + 180.f, 360.f);
+            if (degrees < 0.f) degrees += 360.f;
+            return degrees - 180.f;
         }
     }
 }

@@ -19,9 +19,9 @@ namespace Core::ECS
             .kind(flecs::PostUpdate)
             .each([](const Transform& transform, const WorldTransform* parentMatrix, WorldTransform& out)
             {
-                Matrix4 local = glm::translate(glm::mat4(1.f), transform.position)
+                Matrix4 local = glm::translate(Matrix4(1.f), transform.position)
                                 * glm::mat4_cast(transform.rotation)
-                                * glm::scale(glm::mat4(1.f), transform.scale);
+                                * glm::scale(Matrix4(1.f), transform.scale);
 
                 out.worldMatrix = parentMatrix ? parentMatrix->worldMatrix * local : local;
             });
