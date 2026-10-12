@@ -30,6 +30,8 @@ target_link_libraries(imgui PUBLIC glfw)
 
 add_executable(RenderingEngine
         src/main.cpp
+        src/private/core/Application.cpp
+        src/public/core/Application.h
         src/private/asset/AssimpLoader.cpp
         src/public/asset/AssimpLoader.h
         src/public/rendering/Vertex.h
@@ -39,14 +41,38 @@ add_executable(RenderingEngine
         src/public/rendering/Model.h
         src/private/rendering/Texture.cpp
         src/public/rendering/Texture.h
-        src/private/core/Application.cpp
-        src/public/core/Application.h
         src/private/rendering/Shader.cpp
         src/public/rendering/Shader.h
         src/private/rendering/Material.cpp
         src/public/rendering/Material.h
         src/public/core/Math.h
         src/public/core/Types.h
+        src/public/ecs/Phases.h
+        src/public/ecs/components/window/WindowHandle.h
+        src/public/ecs/components/window/WindowSize.h
+        src/public/ecs/components/WorldTransform.h
+        src/public/ecs/components/Transform.h
+        src/public/ecs/components/Camera.h
+        src/public/ecs/components/ActiveCamera.h
+        src/public/ecs/components/rendering/RenderView.h
+        src/public/ecs/components/rendering/RenderResources.h
+        src/public/ecs/components/rendering/SpriteRenderer.h
+        src/public/ecs/components/rendering/MeshRenderer.h
+        src/public/ecs/components/editor/EditorState.h
+        src/public/ecs/components/editor/EditorCamera.h
+        src/public/ecs/components/editor/EditorOnly.h
+        src/private/ecs/modules/PhasesModule.cpp
+        src/public/ecs/modules/PhasesModule.h
+        src/private/ecs/modules/WindowModule.cpp
+        src/public/ecs/modules/WindowModule.h
+        src/private/ecs/modules/TransformModule.cpp
+        src/public/ecs/modules/TransformModule.h
+        src/private/ecs/modules/RenderModule.cpp
+        src/public/ecs/modules/RenderModule.h
+        src/private/ecs/modules/ImGuiModule.cpp
+        src/public/ecs/modules/ImGuiModule.h
+        src/private/ecs/modules/EditorModule.cpp
+        src/public/ecs/modules/EditorModule.h
 )
 
 target_include_directories(RenderingEngine PRIVATE

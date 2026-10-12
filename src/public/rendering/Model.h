@@ -22,9 +22,6 @@ namespace Core
 
             void render();
 
-            void translate(Vector3 translation);
-            void rotate(Vector3 axis, float radians);
-            void scale(Vector3 scale);
             Matrix4 getModelMatrix() const;
     };
 }
