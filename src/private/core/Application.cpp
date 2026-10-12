@@ -48,18 +48,6 @@
 
 namespace Core
 {
-    static void initRenderState()
-    {
-        glEnable(GL_DEPTH_TEST);
-        glFrontFace(GL_CCW);
-        glEnable(GL_CULL_FACE);
-        glCullFace(GL_BACK);
-        glEnable(GL_BLEND);
-        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-
-        glClearColor(0.2f, 0.2f, 0.2f, 1.0f);
-    }
-
     static void buildOpenGlScene(flecs::world& world, flecs::entity root)
     {
         auto modelShader = std::make_shared<Shader>("shaders/modelVertex.vs", "shaders/fragment.fs");
@@ -73,7 +61,7 @@ namespace Core
         auto quad = world.entity("Quad")
             .child_of(root)
             .set(ECS::Transform{Vector3(0.f, 0.f, 2.5f), Quaternion(), Vector3(5.f, 5.f, 1.f)})
-            .set(ECS::SpriteRenderer{gatoMaterial});
+            .set(ECS::SpriteRenderer{gatoMaterial, true});
 
         auto suzanne = world.entity("Suzanne")
             .child_of(root)
@@ -89,7 +77,6 @@ namespace Core
     Application::Application(int width, int height, const std::string &title)
     {
         initWindow(title, width, height);
-        initRenderState();
         initWorld();
     }
 

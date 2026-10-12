@@ -24,6 +24,15 @@ namespace Core::ECS
 
         world.module<RenderModule>();
 
+        glEnable(GL_DEPTH_TEST);
+        glFrontFace(GL_CCW);
+        glEnable(GL_CULL_FACE);
+        glCullFace(GL_BACK);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+
+        glClearColor(0.2f, 0.2f, 0.2f, 1.0f);
+
         world.component<Camera>();
         world.component<MeshRenderer>();
         world.component<SpriteRenderer>();
@@ -77,8 +86,12 @@ namespace Core::ECS
                 const auto& view = it.world().get<RenderView>();
                 const auto& resources = it.world().get<RenderResources>();
 
+                if (sprite.doubleSided) glDisable(GL_CULL_FACE);
+
                 sprite.material->bind(view.viewProjection * worldMatrix.worldMatrix);
                 resources.quad->render();
+
+                if (sprite.doubleSided) glEnable(GL_CULL_FACE);
             });
 
         world.system("EndRender")
