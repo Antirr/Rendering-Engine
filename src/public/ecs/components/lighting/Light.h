@@ -11,7 +11,7 @@ namespace Core::ECS
     struct Light
     {
         LightType type = LightType::Point;
-        Vector4 color = Vector4(1.f, 1.f, 1.f, 1.f);
+        Color color = Color::White;
         float intensity = 1.f;
         float range = 10.f;
         float innerAngle = 15.f;
@@ -22,7 +22,7 @@ namespace Core::ECS
 
     struct AmbientLight
     {
-        Vector4 color = Vector4(1.f, 1.f, 1.f, 1.f);
+        Color color = Color::White;
         float intensity = 0.1f;
     };
 

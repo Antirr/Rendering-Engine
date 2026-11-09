@@ -35,8 +35,25 @@ namespace Core
         }
     }
 
-    GLuint Texture::getId()
+    Texture::Texture(int width, int height, const unsigned char *rgbaPixels)
+    {
+        glGenTextures(1, &id);
+        glBindTexture(GL_TEXTURE_2D, id);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgbaPixels);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glBindTexture(GL_TEXTURE_2D, 0);
+    }
+
+    GLuint Texture::getId() const
     {
         return id;
+    }
+
+    const std::shared_ptr<Texture> & Texture::empty()
+    {
+        static const unsigned char pixel[4] = { 255, 255, 255, 255 };
+        static auto texture = std::make_shared<Texture>(1, 1, pixel);
+        return texture;
     }
 }

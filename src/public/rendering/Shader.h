@@ -18,7 +18,6 @@ namespace Core
                 GLint texture = -1;
                 GLint baseColor = -1;
                 GLint shininess = -1;
-                GLint hasTexture = -1;
             };
 
             GLuint program = 0;
@@ -36,6 +35,6 @@ namespace Core
             void use() const;
             void setMvp(const Matrix4& mvp) const;
             void setModel(const Matrix4& model) const;
-            void setSurface(const Color& baseColor, float shininess, bool hasTexture) const;
+            void setSurface(const Color& baseColor, float shininess) const;
     };
 }

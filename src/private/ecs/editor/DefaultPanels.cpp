@@ -1,12 +1,13 @@
-#include "../../public/ecs/DefaultPanels.h"
+#include "../../../public/ecs/editor/DefaultPanels.h"
 
 #include <glm/gtc/quaternion.hpp>
 
 #include "imgui.h"
-#include "../../public/ecs/components/LocalTransform.h"
-#include "../../public/ecs/components/editor/EditorState.h"
-#include "../../public/ecs/components/editor/InspectionDrawer.h"
+#include "../../../public/ecs/components/LocalTransform.h"
+#include "../../../public/ecs/components/editor/EditorState.h"
+#include "../../../public/ecs/components/editor/InspectionDrawer.h"
 #include "core/Math.h"
+#include "ecs/editor/FieldDrawers.h"
 
 namespace Core::ECS::Editor::Panels
 {
@@ -61,11 +62,9 @@ namespace Core::ECS::Editor::Panels
 
     void drawInspector(flecs::entity panel)
     {
+        flecs::world world = panel.world();
         auto& state = panel.world().get_mut<EditorState>();
-        if (!state.selected || !state.selected.is_alive())
-        {
-            return;
-        }
+        if (!state.selected || !state.selected.is_alive()) return;
 
         ImGui::Text("%s", state.selected.name().c_str());
         ImGui::Separator();
@@ -75,28 +74,19 @@ namespace Core::ECS::Editor::Panels
             if (id.is_pair()) return;
 
             flecs::entity component = id.entity();
-            const auto* drawer = component.try_get<InspectorDrawer>();
+            if (!ImGui::CollapsingHeader(component.name().c_str(), ImGuiTreeNodeFlags_DefaultOpen)) return;
 
-            if (!drawer)
+            ImGui::PushID(reinterpret_cast<void*>(component.id()));
+
+            if (const auto* custom = component.try_get<InspectorDrawer>(); custom && custom->draw) custom->draw(state.selected);
+            else if (component.has<flecs::Struct>())
             {
-                ImGui::TextDisabled("%s", component.name().c_str());
-                return;
+                void* data = ecs_get_mut_id(world, state.selected, id);
+                if (drawStruct(world, component, data)) ecs_modified_id(world, state.selected, id);
             }
+            else ImGui::TextDisabled("No fields");
 
-            if (ImGui::CollapsingHeader(component.name().c_str(), ImGuiTreeNodeFlags_DefaultOpen)){}
-                switch (drawer->inspectorType)
-                {
-                    case InspectorDrawer::Transform:
-                        drawTransform(state.selected);
-                        break;
-                    case InspectorDrawer::Mesh:
-                        break;
-                    case InspectorDrawer::Sprite:
-                        break;
-                    case InspectorDrawer::Camera:
-                        break;
-                    default: ;
-                }
+            ImGui::PopID();
         });
 
         if (state.selected && !state.selected.is_alive()) state.selected = {};

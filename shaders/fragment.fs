@@ -22,15 +22,13 @@ out vec4 FragColor;
 uniform sampler2D fTexture;
 uniform vec4 baseColor;
 uniform float shininess;
-uniform bool hasTexture;
 in vec3 fPos;
 in vec3 fNor;
 in vec2 uv;
 
 void main()
 {
-    vec4 surfaceColor = baseColor;
-    if (hasTexture) surfaceColor *= texture(fTexture, uv);
+    vec4 surfaceColor = baseColor * texture(fTexture, uv);
 
     vec3 albedo = surfaceColor.rgb;
     vec3 normal = normalize(fNor);

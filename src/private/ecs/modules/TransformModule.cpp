@@ -7,7 +7,8 @@
 
 namespace Core::ECS
 {
-    inline void setWorldPosition(flecs::entity entity, const Vector3& worldPosition) {
+    inline void setWorldPosition(flecs::entity entity, const Vector3& worldPosition)
+    {
         Vector3 local = worldPosition;
         if (auto parent = entity.parent(); parent && parent.has<WorldTransform>())
             local = Vector3(glm::inverse(parent.get<WorldTransform>().matrix) * Vector4(worldPosition, 1.f));
@@ -15,12 +16,43 @@ namespace Core::ECS
         entity.get_mut<LocalTransform>().position = local;
     }
 
+    inline void registerMathTypes(flecs::world& world)
+    {
+        world.component<Vector2>("Vector2")
+            .member<float>("x")
+            .member<float>("y");
+        world.component<Vector3>("Vector3")
+            .member<float>("x")
+            .member<float>("y")
+            .member<float>("z");
+        world.component<Vector4>("Vector4")
+            .member<float>("x")
+            .member<float>("y")
+            .member<float>("z")
+            .member<float>("w");
+        world.component<Quaternion>("Quaternion")
+            .member<float>("x")
+            .member<float>("y")
+            .member<float>("z")
+            .member<float>("w");
+        world.component<Color>("Color")
+            .member<float>("r")
+            .member<float>("g")
+            .member<float>("b")
+            .member<float>("a");
+    }
+
     TransformModule::TransformModule(flecs::world &world)
     {
+        registerMathTypes(world);
         world.module<TransformModule>();
 
         world.component<WorldTransform>();
-        world.component<LocalTransform>().add(flecs::With, world.component<WorldTransform>());
+        world.component<LocalTransform>()
+            .member("position", &LocalTransform::position)
+            .member("rotation", &LocalTransform::rotation)
+            .member("scale", &LocalTransform::scale)
+            .add(flecs::With, world.component<WorldTransform>());
 
         world.system<const LocalTransform, const WorldTransform*, WorldTransform>("WorldMatrix")
             .term_at(1).parent().cascade()

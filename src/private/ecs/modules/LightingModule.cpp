@@ -43,7 +43,15 @@ namespace Core::ECS
 
         world.module<LightingModule>();
 
-        world.component<Light>();
+        world.component<LightType>();
+
+        world.component<Light>()
+            .member("type", &Light::type)
+            .member("color", &Light::color)
+            .member("intensity", &Light::intensity)
+            .member("range", &Light::range)
+            .member("innerAngle", &Light::innerAngle)
+            .member("outerAngle", &Light::outerAngle);
 
         // OpenGL buffer
         GLuint ubo = 0;

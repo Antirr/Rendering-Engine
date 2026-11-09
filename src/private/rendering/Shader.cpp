@@ -70,7 +70,6 @@ namespace Core
         locations.texture = glGetUniformLocation(program, "fTexture");
         locations.baseColor = glGetUniformLocation(program, "baseColor");
         locations.shininess = glGetUniformLocation(program, "shininess");
-        locations.hasTexture = glGetUniformLocation(program, "hasTexture");
 
         glUseProgram(program);
         if (locations.texture != -1) glUniform1i(locations.texture, 0);
@@ -121,10 +120,9 @@ namespace Core
         }
     }
 
-    void Shader::setSurface(const Color &baseColor, float shininess, bool hasTexture) const
+    void Shader::setSurface(const Color &baseColor, float shininess) const
     {
-        if (locations.baseColor != -1) glUniform4fv(locations.baseColor, 1, glm::value_ptr(baseColor));
+        if (locations.baseColor != -1) glUniform4fv(locations.baseColor, 1, &baseColor.r);
         if (locations.shininess != -1) glUniform1f(locations.shininess, shininess);
-        if (locations.hasTexture != -1) glUniform1i(locations.hasTexture, hasTexture);
     }
 }

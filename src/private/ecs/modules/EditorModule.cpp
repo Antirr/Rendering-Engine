@@ -6,7 +6,7 @@
 
 #include "imgui.h"
 #include "imgui_internal.h"
-#include "ecs/DefaultPanels.h"
+#include "ecs/editor/DefaultPanels.h"
 #include "ecs/Phases.h"
 #include "ecs/components/Camera.h"
 #include "ecs/components/Scene.h"
@@ -19,6 +19,7 @@
 #include "ecs/components/editor/InspectionDrawer.h"
 #include "ecs/components/window/WindowHandle.h"
 #include "ecs/components/window/WindowSize.h"
+#include "ecs/editor/FieldDrawers.h"
 #include "ecs/modules/ImGuiModule.h"
 #include "ecs/modules/PhasesModule.h"
 #include "ecs/modules/TransformModule.h"
@@ -42,7 +43,9 @@ namespace Core::ECS
         world.set<EditorState>({});
         world.set<EditorCamera>({});
 
-        world.component<LocalTransform>().set(InspectorDrawer{});
+        world.component<LocalTransform>().set(InspectorDrawer{ Editor::Panels::drawTransform });
+
+        Editor::registerDefaultFieldDrawers(world);
 
         auto editor = world.entity("editor").add<EditorOnly>();
 
@@ -117,7 +120,23 @@ namespace Core::ECS
                 const ImGuiIO& io = ImGui::GetIO();
 
                 /** Camera Input */
-                if (!io.WantCaptureKeyboard)
+
+                double mouseX;
+                double mouseY;
+                glfwGetCursorPos(window, &mouseX, &mouseY);
+                Vector2 mouseInput = Vector2(mouseX, mouseY);
+
+                bool rightMouseHeld = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS;
+                if (rightMouseHeld && (cameraInput.rotate || !io.WantCaptureMouse))
+                {
+                    if (cameraInput.rotate) cameraInput.viewInput = mouseInput - cameraInput.lastViewInput;
+                    cameraInput.rotate = true;
+                }
+                else cameraInput.rotate = false;
+
+                cameraInput.lastViewInput = mouseInput;
+
+                if (rightMouseHeld)
                 {
                     cameraInput.moveFast = glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS;
 
@@ -149,23 +168,6 @@ namespace Core::ECS
                         cameraInput.fovDelta -= 10.f;
                 }
 
-                if (io.WantCaptureMouse)
-                {
-                    double mouseX;
-                    double mouseY;
-                    glfwGetCursorPos(window, &mouseX, &mouseY);
-                    Vector2 mouseInput = Vector2(mouseX, mouseY);
-
-                    bool rightMouseHeld = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS;
-                    if (rightMouseHeld && (cameraInput.rotate || !io.WantCaptureMouse))
-                    {
-                        cameraInput.viewInput = mouseInput - cameraInput.lastViewInput;
-                        cameraInput.rotate = true;
-                    }
-                    else cameraInput.rotate = false;
-
-                    cameraInput.lastViewInput = mouseInput;
-                }
                 /** ~End Camera Input */
             });
 

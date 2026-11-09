@@ -1,20 +1,11 @@
 #pragma once
 
-#include "core/Types.h"
+#include "flecs.h"
 
 namespace Core::ECS
 {
     struct InspectorDrawer
     {
-        enum InspectorType : uint8
-        {
-            Transform,
-            Mesh,
-            Sprite,
-            Camera
-        };
-
-        InspectorType inspectorType = Transform;
-        float value;
+        void(*draw)(flecs::entity) = nullptr;
     };
 }

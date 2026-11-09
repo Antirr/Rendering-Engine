@@ -77,11 +77,13 @@ add_executable(RenderingEngine
         src/public/ecs/modules/ImGuiModule.h
         src/private/ecs/modules/EditorModule.cpp
         src/public/ecs/modules/EditorModule.h
-        src/private/ecs/DefaultPanels.cpp
-        src/public/ecs/DefaultPanels.h
+        src/private/ecs/editor/DefaultPanels.cpp
+        src/public/ecs/editor/DefaultPanels.h
         src/public/ecs/components/lighting/Light.h
         src/private/ecs/modules/LightingModule.cpp
         src/public/ecs/modules/LightingModule.h
+        src/public/ecs/editor/FieldDrawers.h
+        src/private/ecs/editor/FieldDrawers.cpp
 )
 
 target_include_directories(RenderingEngine PRIVATE

@@ -15,7 +15,40 @@ namespace Core
     using Matrix3 = glm::mat3;
     using Matrix4 = glm::mat4;
     using Quaternion = glm::quat;
-    using Color = glm::vec4;
+
+    struct Color : glm::vec4
+    {
+        using glm::vec4::vec4;
+        Color() : glm::vec4(1.f) {}
+        Color(const glm::vec4& color) : glm::vec4(color) {}
+
+        static const Color White;
+        static const Color Black;
+        static const Color Gray;
+        static const Color LightGray;
+        static const Color Red;
+        static const Color Green;
+        static const Color Blue;
+        static const Color Cyan;
+        static const Color Magenta;
+        static const Color Yellow;
+        static const Color Pink;
+        static const Color Clear;
+    };
+    inline const Color Color::White { 1.f, 1.f, 1.f, 1.f };
+    inline const Color Color::Black { 0.f, 0.f, 0.f, 1.f };
+    inline const Color Color::Gray { 0.5f, 0.5f, 0.5f, 1.f };
+    inline const Color Color::LightGray { 0.75f, 0.75f, 0.75f, 1.f };
+    inline const Color Color::Red { 1.f, 0.f, 0.f, 1.f };
+    inline const Color Color::Green { 0.f, 1.f, 0.f, 1.f };
+    inline const Color Color::Blue { 0.f, 0.f, 1.f, 1.f };
+    inline const Color Color::Cyan { 0.f, 1.f, 1.f, 1.f };
+    inline const Color Color::Magenta { 1.f, 0.f, 1.f, 1.f };
+    inline const Color Color::Yellow { 1.f, 0.92f, 0.016f, 1.f };
+    inline const Color Color::Pink { 1.f, 0.41f, 0.71f, 1.f };
+    inline const Color Color::Clear { 0.f, 0.f, 0.f, 0.f };
+
+    static_assert(sizeof(Color) == sizeof(glm::vec4), "Color must stay exactly 4 floats");
 
     namespace Math
     {

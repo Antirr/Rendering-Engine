@@ -33,9 +33,13 @@ namespace Core::ECS
 
         glClearColor(0.2f, 0.2f, 0.2f, 1.0f);
 
-        world.component<Camera>();
+        world.component<Camera>()
+            .member("near", &Camera::near)
+            .member("far", &Camera::far)
+            .member("fov", &Camera::fov);
         world.component<MeshRenderer>();
-        world.component<SpriteRenderer>();
+        world.component<SpriteRenderer>()
+            .member("doubleSided", &SpriteRenderer::doubleSided);
 
         world.set<RenderResources>({std::make_shared<Mesh>(Mesh::generateQuad())});
         world.set<RenderView>({});
