@@ -52,7 +52,7 @@ add_executable(RenderingEngine
         src/public/ecs/components/window/WindowSize.h
         src/public/ecs/components/Scene.h
         src/public/ecs/components/WorldTransform.h
-        src/public/ecs/components/Transform.h
+        src/public/ecs/components/LocalTransform.h
         src/public/ecs/components/Camera.h
         src/public/ecs/components/ActiveCamera.h
         src/public/ecs/components/rendering/RenderView.h
@@ -77,8 +77,11 @@ add_executable(RenderingEngine
         src/public/ecs/modules/ImGuiModule.h
         src/private/ecs/modules/EditorModule.cpp
         src/public/ecs/modules/EditorModule.h
-        src/public/ecs/DefaultPanels.cpp
+        src/private/ecs/DefaultPanels.cpp
         src/public/ecs/DefaultPanels.h
+        src/public/ecs/components/lighting/Light.h
+        src/private/ecs/modules/LightingModule.cpp
+        src/public/ecs/modules/LightingModule.h
 )
 
 target_include_directories(RenderingEngine PRIVATE

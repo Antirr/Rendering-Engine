@@ -10,7 +10,7 @@
 #include "ecs/Phases.h"
 #include "ecs/components/Camera.h"
 #include "ecs/components/Scene.h"
-#include "ecs/components/Transform.h"
+#include "ecs/components/LocalTransform.h"
 #include "ecs/components/editor/EditorCamera.h"
 #include "ecs/components/editor/EditorOnly.h"
 #include "ecs/components/editor/EditorPanel.h"
@@ -42,7 +42,7 @@ namespace Core::ECS
         world.set<EditorState>({});
         world.set<EditorCamera>({});
 
-        world.component<Transform>().set(InspectorDrawer{});
+        world.component<LocalTransform>().set(InspectorDrawer{});
 
         auto editor = world.entity("editor").add<EditorOnly>();
 
@@ -114,59 +114,64 @@ namespace Core::ECS
                 if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS)
                     glfwSetWindowShouldClose(window, true);
 
-                cameraInput.moveFast = glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS;
-
-                //if (ImGui::GetIO().WantCaptureKeyboard) return;
+                const ImGuiIO& io = ImGui::GetIO();
 
                 /** Camera Input */
-                // forward, left, right, back local
-                Vector2 moveInput = Vector2(0.f, 0.f);
-                if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS)
-                    moveInput.y += 1.f;
-                if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS)
-                    moveInput.y -= 1.f;
-                if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS)
-                    moveInput.x -= 1.f;
-                if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS)
-                    moveInput.x += 1.f;
-
-                if (glm::length(moveInput) > 0.f) moveInput = glm::normalize(moveInput);
-
-                cameraInput.positionInput = moveInput;
-
-                // up and down local
-                if (glfwGetKey(window, GLFW_KEY_Q) == GLFW_PRESS)
-                    cameraInput.y += 1.f;
-                if (glfwGetKey(window, GLFW_KEY_E) == GLFW_PRESS)
-                    cameraInput.y -= 1.f;
-
-                // change fov
-                if (glfwGetKey(window, GLFW_KEY_Z) == GLFW_PRESS)
-                    cameraInput.fovDelta += 10.f;
-                if (glfwGetKey(window, GLFW_KEY_X) == GLFW_PRESS)
-                    cameraInput.fovDelta -= 10.f;
-
-                //if (ImGui::GetIO().WantCaptureMouse) return;
-
-                double mouseX;
-                double mouseY;
-                glfwGetCursorPos(window, &mouseX, &mouseY);
-                Vector2 mouseInput = Vector2(mouseX, mouseY);
-
-                if (glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS)
+                if (!io.WantCaptureKeyboard)
                 {
-                    if (cameraInput.rotate) cameraInput.viewInput = mouseInput - cameraInput.lastViewInput;
-                    cameraInput.rotate = true;
-                }
-                else cameraInput.rotate = false;
+                    cameraInput.moveFast = glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS;
 
-                cameraInput.lastViewInput = mouseInput;
+                    // forward, left, right, back local
+                    Vector2 moveInput = Vector2(0.f, 0.f);
+                    if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS)
+                        moveInput.y += 1.f;
+                    if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS)
+                        moveInput.y -= 1.f;
+                    if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS)
+                        moveInput.x -= 1.f;
+                    if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS)
+                        moveInput.x += 1.f;
+
+                    if (glm::length(moveInput) > 0.f) moveInput = glm::normalize(moveInput);
+
+                    cameraInput.positionInput = moveInput;
+
+                    // up and down local
+                    if (glfwGetKey(window, GLFW_KEY_Q) == GLFW_PRESS)
+                        cameraInput.y += 1.f;
+                    if (glfwGetKey(window, GLFW_KEY_E) == GLFW_PRESS)
+                        cameraInput.y -= 1.f;
+
+                    // change fov
+                    if (glfwGetKey(window, GLFW_KEY_Z) == GLFW_PRESS)
+                        cameraInput.fovDelta += 10.f;
+                    if (glfwGetKey(window, GLFW_KEY_X) == GLFW_PRESS)
+                        cameraInput.fovDelta -= 10.f;
+                }
+
+                if (io.WantCaptureMouse)
+                {
+                    double mouseX;
+                    double mouseY;
+                    glfwGetCursorPos(window, &mouseX, &mouseY);
+                    Vector2 mouseInput = Vector2(mouseX, mouseY);
+
+                    bool rightMouseHeld = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS;
+                    if (rightMouseHeld && (cameraInput.rotate || !io.WantCaptureMouse))
+                    {
+                        cameraInput.viewInput = mouseInput - cameraInput.lastViewInput;
+                        cameraInput.rotate = true;
+                    }
+                    else cameraInput.rotate = false;
+
+                    cameraInput.lastViewInput = mouseInput;
+                }
                 /** ~End Camera Input */
             });
 
-        world.system<Transform, Camera, const EditorCamera>("MoveCamera")
+        world.system<LocalTransform, Camera, const EditorCamera>("MoveCamera")
             .kind(flecs::OnUpdate)
-            .each([](flecs::iter& it, size_t entityIdx, Transform& transform, Camera& camera, const EditorCamera& controller)
+            .each([](flecs::iter& it, size_t entityIdx, LocalTransform& transform, Camera& camera, const EditorCamera& controller)
             {
                 // rotate camera
                 if (controller.rotate)

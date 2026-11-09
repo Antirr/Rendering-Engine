@@ -10,16 +10,18 @@
 #include <glm/ext/matrix_transform.hpp>
 
 #include "asset/AssimpLoader.h"
-#include "ecs/components/Transform.h"
+#include "ecs/components/LocalTransform.h"
 #include "../../public/ecs/components/window/WindowHandle.h"
 #include "ecs/components/ActiveCamera.h"
 #include "ecs/components/Camera.h"
 #include "ecs/components/Scene.h"
 #include "ecs/components/editor/EditorCamera.h"
+#include "ecs/components/lighting/Light.h"
 #include "ecs/components/rendering/MeshRenderer.h"
 #include "ecs/components/rendering/SpriteRenderer.h"
 #include "ecs/modules/EditorModule.h"
 #include "ecs/modules/ImGuiModule.h"
+#include "ecs/modules/LightingModule.h"
 #include "ecs/modules/PhasesModule.h"
 #include "ecs/modules/RenderModule.h"
 #include "ecs/modules/TransformModule.h"
@@ -54,24 +56,34 @@ namespace Core
         auto textureShader = std::make_shared<Shader>("shaders/modelVertex.vs", "shaders/texture.fs");
         auto cmgtGatoTexture = std::make_shared<Texture>("assets/textures/CMGaTo_crop.png");
         auto gatoMaterial = std::make_shared<Material>(textureShader, cmgtGatoTexture);
-        auto suzanneMaterial = std::make_shared<Material>(modelShader);
+        auto suzanneMaterial = std::make_shared<Material>(modelShader, nullptr, Color(0.8f, 0.3f, 0.2f, 1.f), 64.f);
 
         auto suzanneModel = std::make_shared<Model>(AssimpLoader::loadModel("assets/models/nonormalmonkey.obj"));
 
         auto quad = world.entity("Quad")
             .child_of(root)
-            .set(ECS::Transform{Vector3(0.f, 0.f, 2.5f), Quaternion(), Vector3(5.f, 5.f, 1.f)})
+            .set(ECS::LocalTransform{Vector3(0.f, 0.f, 2.5f), Quaternion(), Vector3(5.f, 5.f, 1.f)})
             .set(ECS::SpriteRenderer{gatoMaterial, true});
 
         auto suzanne = world.entity("Suzanne")
             .child_of(root)
-            .add<ECS::Transform>()
+            .add<ECS::LocalTransform>()
             .set(ECS::MeshRenderer{suzanneModel, suzanneMaterial});
 
         auto camera = world.entity("Camera")
-            .set(ECS::Transform{Vector3(0.f, 0.f, -10.f)})
+            .set(ECS::LocalTransform{Vector3(0.f, 0.f, -10.f)})
             .set(ECS::Camera{})
             .add<ECS::ActiveCamera>();
+
+        auto sun = world.entity("Sun")
+            .child_of(root)
+            .set(ECS::LocalTransform{ .rotation = Quaternion(glm::radians(Vector3(45.f, 30.f, 0.f))) })
+            .set(ECS::Light{ .type = ECS::LightType::Directional });
+
+        auto pointLight = world.entity("PointLight")
+            .child_of(root)
+            .set(ECS::LocalTransform{ .position = Vector3(2.f, 2.f, -3.f) })
+            .set(ECS::Light{ .type = ECS::LightType::Point, .intensity = 15.f });
     }
 
     Application::Application(int width, int height, const std::string &title)
@@ -127,6 +139,7 @@ namespace Core
         world->import<ECS::TransformModule>();
         //world->import<ECS::CameraModule>();
         world->import<ECS::RenderModule>();
+        world->import<ECS::LightingModule>();
         world->import<ECS::EditorModule>();
 
         auto sceneRoot = world->entity("Scene")

@@ -8,7 +8,7 @@ namespace Core::ECS
     const Vector3 WorldRight = Vector3(1.0f, 0.0f, 0.0f);
     const Vector3 WorldForward = Vector3(0.0f, 0.0f, 1.0f);
 
-    struct Transform
+    struct LocalTransform
     {
         Vector3 position = Vector3(0.f, 0.f, 0.f);
         Quaternion rotation = Quaternion(1.f, 0.f, 0.f, 0.f);

@@ -42,18 +42,18 @@ namespace Core::ECS
 
         world.system<Camera, const WorldTransform>("CameraView")
             .kind(flecs::PreStore)
-            .each([](flecs::iter& it, size_t entityIdx, Camera& camera, const WorldTransform& worldMatrix)
+            .each([](flecs::iter& it, size_t entityIdx, Camera& camera, const WorldTransform& transform)
             {
                 const auto& windowSize = it.world().get<WindowSize>();
                 if (windowSize.height == 0) return;
 
                 float aspect = float(windowSize.width) / float(windowSize.height);
 
-                camera.viewMatrix = glm::inverse(worldMatrix.worldMatrix);
+                camera.viewMatrix = glm::inverse(transform.matrix);
                 camera.projectionMatrix = glm::perspective(glm::radians(camera.fov), aspect, camera.near, camera.far);
 
                 if (it.entity(entityIdx).has<ActiveCamera>())
-                    it.world().set<RenderView>({camera.projectionMatrix * camera.viewMatrix});
+                    it.world().set<RenderView>({camera.projectionMatrix * camera.viewMatrix, transform.position()});
             });
 
         world.system("BeginRender")
@@ -68,18 +68,18 @@ namespace Core::ECS
 
         world.system<const WorldTransform, const MeshRenderer>("RenderMeshes")
             .kind(flecs::OnStore)
-            .each([](flecs::iter& it, size_t entityIdx, const WorldTransform& worldMatrix, const MeshRenderer& renderer)
+            .each([](flecs::iter& it, size_t entityIdx, const WorldTransform& transform, const MeshRenderer& renderer)
             {
                 if (!renderer.model || !renderer.material) return;
 
                 const auto& view = it.world().get<RenderView>();
-                renderer.material->bind(view.viewProjection * worldMatrix.worldMatrix);
+                renderer.material->bind(view.viewProjection, transform.matrix);
                 renderer.model->render();
             });
 
         world.system<const WorldTransform, const SpriteRenderer>("RenderSprites")
             .kind(flecs::OnStore)
-            .each([](flecs::iter& it, size_t entityIdx, const WorldTransform& worldMatrix, const SpriteRenderer& sprite)
+            .each([](flecs::iter& it, size_t entityIdx, const WorldTransform& transform, const SpriteRenderer& sprite)
             {
                 if (!sprite.material) return;
 
@@ -88,7 +88,7 @@ namespace Core::ECS
 
                 if (sprite.doubleSided) glDisable(GL_CULL_FACE);
 
-                sprite.material->bind(view.viewProjection * worldMatrix.worldMatrix);
+                sprite.material->bind(view.viewProjection, transform.matrix);
                 resources.quad->render();
 
                 if (sprite.doubleSided) glEnable(GL_CULL_FACE);

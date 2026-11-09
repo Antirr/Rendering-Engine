@@ -4,6 +4,8 @@
 #include <sstream>
 #include <glm/gtc/type_ptr.hpp>
 
+#include "ecs/components/lighting/Light.h"
+
 namespace
 {
     std::string readFileToString(const std::string &filePath)
@@ -62,11 +64,21 @@ namespace Core
         glDeleteShader(vertexShader);
         glDeleteShader(fragmentShader);
 
-        mvpLocation = glGetUniformLocation(program, "mvpMatrix");
-        textureLocation = glGetUniformLocation(program, "text");
+        locations.mvpMatrix = glGetUniformLocation(program, "mvpMatrix");
+        locations.modelMatrix = glGetUniformLocation(program, "modelMatrix");
+        locations.normalMatrix = glGetUniformLocation(program, "normalMatrix");
+        locations.texture = glGetUniformLocation(program, "fTexture");
+        locations.baseColor = glGetUniformLocation(program, "baseColor");
+        locations.shininess = glGetUniformLocation(program, "shininess");
+        locations.hasTexture = glGetUniformLocation(program, "hasTexture");
 
         glUseProgram(program);
-        if (textureLocation != -1) glUniform1i(textureLocation, 0);
+        if (locations.texture != -1) glUniform1i(locations.texture, 0);
+
+        GLuint blockIndex = glGetUniformBlockIndex(program, "LightBlock");
+
+        if (blockIndex != GL_INVALID_INDEX)
+            glUniformBlockBinding(program, blockIndex, ECS::LightBlockBinding);
     }
 
     Shader::~Shader()
@@ -74,9 +86,8 @@ namespace Core
         if (program) glDeleteProgram(program);
     }
 
-    Shader::Shader(Shader&& other) noexcept : program(std::exchange(other.program, 0)), mvpLocation(other.mvpLocation), textureLocation(other.textureLocation)
-    {
-    }
+    Shader::Shader(Shader&& other) noexcept
+        : program(std::exchange(other.program, 0)), locations(other.locations) {}
 
     Shader & Shader::operator=(Shader&& other) noexcept
     {
@@ -84,8 +95,7 @@ namespace Core
         {
             if (program) glDeleteProgram(program);
             program = std::exchange(other.program, 0);
-            mvpLocation = other.mvpLocation;
-            textureLocation = other.textureLocation;
+            locations = other.locations;
         }
         return *this;
     }
@@ -97,6 +107,24 @@ namespace Core
 
     void Shader::setMvp(const Matrix4& mvp) const
     {
-        glUniformMatrix4fv(mvpLocation, 1, GL_FALSE, glm::value_ptr(mvp));
+        glUniformMatrix4fv(locations.mvpMatrix, 1, GL_FALSE, glm::value_ptr(mvp));
+    }
+
+    void Shader::setModel(const Matrix4& model) const
+    {
+        if (locations.modelMatrix != -1) {
+            glUniformMatrix4fv(locations.modelMatrix, 1, GL_FALSE, glm::value_ptr(model));
+        }
+        if (locations.normalMatrix != -1) {
+            glm::mat3 normalMatrix = glm::transpose(glm::inverse(glm::mat3(model)));
+            glUniformMatrix3fv(locations.normalMatrix, 1, GL_FALSE, glm::value_ptr(normalMatrix));
+        }
+    }
+
+    void Shader::setSurface(const Color &baseColor, float shininess, bool hasTexture) const
+    {
+        if (locations.baseColor != -1) glUniform4fv(locations.baseColor, 1, glm::value_ptr(baseColor));
+        if (locations.shininess != -1) glUniform1f(locations.shininess, shininess);
+        if (locations.hasTexture != -1) glUniform1i(locations.hasTexture, hasTexture);
     }
 }

@@ -10,9 +10,19 @@ namespace Core
     class Shader
     {
         private:
+            struct UniformLocations
+            {
+                GLint mvpMatrix = -1;
+                GLint modelMatrix = -1;
+                GLint normalMatrix = -1;
+                GLint texture = -1;
+                GLint baseColor = -1;
+                GLint shininess = -1;
+                GLint hasTexture = -1;
+            };
+
             GLuint program = 0;
-            GLint mvpLocation = -1;
-            GLint textureLocation = -1;
+            UniformLocations locations;
 
         public:
             Shader(const std::string& vertexPath, const std::string& fragmentPath);
@@ -25,5 +35,7 @@ namespace Core
 
             void use() const;
             void setMvp(const Matrix4& mvp) const;
+            void setModel(const Matrix4& model) const;
+            void setSurface(const Color& baseColor, float shininess, bool hasTexture) const;
     };
 }

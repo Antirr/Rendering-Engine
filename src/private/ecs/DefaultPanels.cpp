@@ -1,11 +1,11 @@
-#include "DefaultPanels.h"
+#include "../../public/ecs/DefaultPanels.h"
 
 #include <glm/gtc/quaternion.hpp>
 
 #include "imgui.h"
-#include "components/Transform.h"
-#include "components/editor/EditorState.h"
-#include "components/editor/InspectionDrawer.h"
+#include "../../public/ecs/components/LocalTransform.h"
+#include "../../public/ecs/components/editor/EditorState.h"
+#include "../../public/ecs/components/editor/InspectionDrawer.h"
 #include "core/Math.h"
 
 namespace Core::ECS::Editor::Panels
@@ -104,7 +104,7 @@ namespace Core::ECS::Editor::Panels
 
     void Panels::drawTransform(flecs::entity targetEntity)
     {
-        auto& transform = targetEntity.get_mut<Transform>();
+        auto& transform = targetEntity.get_mut<LocalTransform>();
         ImGui::DragFloat3("Position", &transform.position.x, 1.f);
 
         static flecs::entity entity;
