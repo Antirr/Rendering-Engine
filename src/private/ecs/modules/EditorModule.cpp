@@ -17,6 +17,7 @@
 #include "ecs/components/editor/EditorPanelFlags.h"
 #include "ecs/components/editor/EditorState.h"
 #include "ecs/components/editor/InspectionDrawer.h"
+#include "ecs/components/rendering/RenderTarget.h"
 #include "ecs/components/window/WindowHandle.h"
 #include "ecs/components/window/WindowSize.h"
 #include "ecs/editor/FieldDrawers.h"
@@ -27,6 +28,39 @@
 
 namespace Core::ECS
 {
+    static void buildDefaultLayout(flecs::world world, ImGuiID dockId)
+    {
+        ImGui::DockBuilderRemoveNode(dockId);
+        ImGui::DockBuilderAddNode(dockId, ImGuiDockNodeFlags_DockSpace);
+        ImGui::DockBuilderSetNodeSize(dockId, ImGui::GetMainViewport()->WorkSize);
+
+        ImGuiID center = dockId;
+        ImGuiID left = ImGui::DockBuilderSplitNode(center, ImGuiDir_Left, 0.2f, nullptr, &center);
+        ImGuiID right = ImGui::DockBuilderSplitNode(center, ImGuiDir_Right, 0.25f, nullptr, &center);
+
+        world.each([&](const EditorPanel& panel)
+        {
+            ImGuiID node = 0;
+            switch (panel.dockSlot)
+            {
+                case DockSlot::Left:
+                    node = left;
+                    break;
+                case DockSlot::Right:
+                    node = right;
+                    break;
+                case DockSlot::Center:
+                    node = center;
+                    break;
+                default:
+                    return;
+            }
+            ImGui::DockBuilderDockWindow(panel.title.c_str(), node);
+        });
+
+        ImGui::DockBuilderFinish(dockId);
+    }
+
     EditorModule::EditorModule(flecs::world &world)
     {
         world.import<PhasesModule>();
@@ -43,34 +77,92 @@ namespace Core::ECS
         world.set<EditorState>({});
         world.set<EditorCamera>({});
 
-        world.component<LocalTransform>().set(InspectorDrawer{ Editor::Panels::drawTransform });
+        world.component<LocalTransform>().set(InspectorDrawer { Editor::Panels::drawTransform });
 
         Editor::registerDefaultFieldDrawers(world);
 
         auto editor = world.entity("editor").add<EditorOnly>();
 
         auto panelBase = world.prefab("PanelBase")
-            .set(EditorPanel{})
             .set(PanelFlags{ImGuiWindowFlags_NoCollapse});
-
-        auto hierarchyPrefab = world.prefab("HierarchyPanel")
-            .is_a(panelBase)
-            .set(EditorPanel{"Hierarchy"});
-
-        auto inspectorPrefab = world.prefab("InspectorPanel")
-            .is_a(panelBase)
-            .set(EditorPanel{"Inspector"});
 
         world.entity("Hierarchy")
             .child_of(editor)
-            .is_a(hierarchyPrefab)
+            .is_a(panelBase)
+            .set(EditorPanel{"Hierarchy", DockSlot::Left})
+            .add<HierarchyPanel>()
             .add<EditorOnly>();
 
         world.entity("Inspector")
             .child_of(editor)
-            .is_a(inspectorPrefab)
-            .set(EditorPanel{"Inspector", PanelType::Inspector})
+            .is_a(panelBase)
+            .set(EditorPanel{"Inspector", DockSlot::Right})
+            .add<InspectorPanel>()
             .add<EditorOnly>();
+
+        world.entity("SceneView")
+            .child_of(editor)
+            .is_a(panelBase)
+            .set(EditorPanel{"Scene", DockSlot::Center})
+            .add<SceneViewPanel>()
+            .add<EditorOnly>();
+
+        world.system("EditorMenuBar")
+            .kind<Phases::EditorUI>()
+            .run([](flecs::iter& it)
+            {
+                flecs::world world = it.world();
+                if (!ImGui::BeginMainMenuBar()) return;
+
+                if (ImGui::BeginMenu("Window"))
+                {
+                    world.each([](EditorPanel& panel)
+                    {
+                        ImGui::MenuItem(panel.title.c_str(), nullptr, &panel.open);
+                    });
+                    ImGui::Separator();
+
+                    if (ImGui::MenuItem("Reset Layout"))
+                    {
+                        world.get_mut<EditorState>().resetLayout = true;
+                    }
+                    ImGui::EndMenu();
+                }
+                ImGui::EndMainMenuBar();
+            });
+
+        world.system("EditorDockSpace")
+            .kind<Phases::EditorUI>()
+            .run([](flecs::iter& it)
+            {
+                flecs::world world = it.world();
+                auto& state = world.get_mut<EditorState>();
+                const ImGuiID dockId = ImGui::GetID("EditorDockSpace");
+
+                static bool firstFrame = true;
+                if (firstFrame)
+                {
+                    firstFrame = false;
+                    ImGuiDockNode* node = ImGui::DockBuilderGetNode(dockId);
+
+                    bool panelMissing = false;
+                    world.each([&](const EditorPanel& panel)
+                    {
+                        if (!panel.open || panel.dockSlot == DockSlot::None) return;
+                        if (!ImGui::FindWindowSettingsByID(ImHashStr(panel.title.c_str())))
+                            panelMissing = true;
+                    });
+                    if (node == nullptr || node->IsLeafNode() || panelMissing)
+                        state.resetLayout = true;
+                }
+
+                if (state.resetLayout)
+                {
+                    state.resetLayout = false;
+                    buildDefaultLayout(world, dockId);
+                }
+                ImGui::DockSpaceOverViewport(dockId, ImGui::GetMainViewport());
+            });
 
         world.system<const Scene>("UpdateScene")
             .kind(flecs::OnLoad)
@@ -80,26 +172,77 @@ namespace Core::ECS
                 editorState.scene = iter.entity(entityIdx);
             });
 
-        world.system<EditorPanel, const PanelFlags>("DrawPanels")
+        world.system("DrawHierarchy")
+            .with<HierarchyPanel>()
             .kind<Phases::EditorUI>()
             .each([](flecs::entity entity, EditorPanel& panel, const PanelFlags& flags)
             {
                 if (!panel.open) return;
-
                 if (ImGui::Begin(panel.title.c_str(), &panel.open, flags.flags))
-                {
-                    switch (panel.panelType) {
-                        case Hierarchy:
-                            Editor::Panels::drawHierarchy(entity);
-                            break;
-                        case Inspector:
-                            Editor::Panels::drawInspector(entity);
-                            break;
-                        default:;
-                    }
-                }
-
+                    Editor::Panels::drawHierarchy(entity);
                 ImGui::End();
+            });
+
+        world.system("DrawInspector")
+            .with<InspectorPanel>()
+            .kind<Phases::EditorUI>()
+            .each([](flecs::entity entity, EditorPanel& panel, const PanelFlags& flags)
+            {
+                if (!panel.open) return;
+                if (ImGui::Begin(panel.title.c_str(), &panel.open, flags.flags))
+                    Editor::Panels::drawInspector(entity);
+                ImGui::End();
+            });
+
+        world.system("DrawSceneView")
+            .with<SceneViewPanel>()
+            .kind<Phases::EditorUI>()
+            .each([](flecs::entity entity, EditorPanel& panel)
+            {
+                flecs::world world = entity.world();
+                auto& state = world.get_mut<EditorState>();
+                auto& target = world.get_mut<RenderTarget>();
+
+                target.enabled = panel.open;
+                state.sceneViewHovered = state.sceneViewFocused = false;
+                if (!panel.open) return;
+
+                ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.f, 0.f));
+                bool visible = ImGui::Begin(panel.title.c_str(), &panel.open, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+
+                ImGui::PopStyleVar();
+
+                if (visible)
+                {
+                    ImVec2 size = ImGui::GetContentRegionAvail();
+                    ImVec2 scale = ImGui::GetIO().DisplayFramebufferScale;
+                    target.requestedWidth = int(size.x * scale.x);
+                    target.requestedHeight = int(size.y * scale.y);
+
+                    if (target.colorTexture) // Flip Vertical: GL textures are bottom-up
+                        ImGui::Image((ImTextureID)(intptr_t)target.colorTexture, size, ImVec2(0, 1), ImVec2(1, 0));
+
+                    state.sceneViewHovered = ImGui::IsItemHovered();
+                    state.sceneViewFocused = ImGui::IsWindowFocused();
+
+                    if (ImGui::IsItemClicked(ImGuiMouseButton_Left)) state.selected = {};
+                }
+                ImGui::End();
+            });
+
+        world.system("EditorShortcuts")
+            .kind<Phases::EditorUI>()
+            .run([](flecs::iter& it)
+            {
+                auto& state = it.world().get_mut<EditorState>();
+                if (ImGui::GetIO().WantTextInput) return;
+                if (!state.selected || !state.selected.is_alive()) return;
+
+                if (ImGui::IsKeyPressed(ImGuiKey_Delete, false) || ImGui::IsKeyPressed(ImGuiKey_Backspace, false))
+                {
+                    state.selected.destruct();
+                    state.selected = {};
+                }
             });
 
         world.system("ReadEditorInput")
@@ -126,8 +269,9 @@ namespace Core::ECS
                 glfwGetCursorPos(window, &mouseX, &mouseY);
                 Vector2 mouseInput = Vector2(mouseX, mouseY);
 
+                const auto& state = it.world().get<EditorState>();
                 bool rightMouseHeld = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS;
-                if (rightMouseHeld && (cameraInput.rotate || !io.WantCaptureMouse))
+                if (rightMouseHeld && (cameraInput.rotate || (state.sceneViewHovered || !io.WantCaptureMouse)))
                 {
                     if (cameraInput.rotate) cameraInput.viewInput = mouseInput - cameraInput.lastViewInput;
                     cameraInput.rotate = true;

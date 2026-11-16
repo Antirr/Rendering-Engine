@@ -2,6 +2,9 @@
 
 #include <flecs.h>
 
+#include "imgui.h"
+#include "ecs/components/editor/EditorPanel.h"
+
 namespace Core::ECS::Editor::Panels
 {
     void drawHierarchy(flecs::entity panelEntity);

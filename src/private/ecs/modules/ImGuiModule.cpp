@@ -8,12 +8,14 @@
 #include "ecs/Phases.h"
 #include "../../../public/ecs/components/window/WindowHandle.h"
 #include "ecs/modules/PhasesModule.h"
+#include "ecs/modules/WindowModule.h"
 
 namespace Core::ECS
 {
     ImGuiModule::ImGuiModule(flecs::world &world)
     {
         world.import<PhasesModule>();
+        world.import<WindowModule>();
 
         world.module<ImGuiModule>();
 
@@ -28,6 +30,7 @@ namespace Core::ECS
 
         ImGuiIO &io = ImGui::GetIO();
         io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+        io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
 
         //Setup platforms
         ImGui_ImplGlfw_InitForOpenGL(window, true);

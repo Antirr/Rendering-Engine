@@ -8,6 +8,7 @@
 #include "ecs/components/WorldTransform.h"
 #include "ecs/components/rendering/MeshRenderer.h"
 #include "ecs/components/rendering/RenderResources.h"
+#include "ecs/components/rendering/RenderTarget.h"
 #include "ecs/components/rendering/RenderView.h"
 #include "ecs/components/rendering/SpriteRenderer.h"
 #include "ecs/modules/TransformModule.h"
@@ -17,6 +18,48 @@
 
 namespace Core::ECS
 {
+    static void resizeTarget(RenderTarget& target, int width, int height)
+    {
+        if (!target.FBO)
+        {
+            glGenFramebuffers(1, &target.FBO);
+            glGenTextures(1, &target.colorTexture);
+            glGenRenderbuffers(1, &target.depthBuffer);
+        }
+        target.width = width;
+        target.height = height;
+
+        glBindTexture(GL_TEXTURE_2D, target.colorTexture);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+
+        glBindRenderbuffer(GL_RENDERBUFFER, target.depthBuffer);
+        glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, width, height);
+
+        glBindFramebuffer(GL_FRAMEBUFFER, target.FBO);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target.colorTexture, 0);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, target.depthBuffer);
+    }
+
+    static void renderSize(const flecs::world& world, int& width, int& height)
+    {
+        const auto& target = world.get<RenderTarget>();
+        if (target.enabled)
+        {
+            width = target.requestedWidth;
+            height = target.requestedHeight;
+        }
+        else
+        {
+            const auto& windowSize = world.get<WindowSize>();
+            width = windowSize.width;
+            height = windowSize.height;
+        }
+        width = std::max(width, 1);
+        height = std::max(height, 1);
+    }
+
     RenderModule::RenderModule(flecs::world &world)
     {
         world.import<WindowModule>();
@@ -43,15 +86,28 @@ namespace Core::ECS
 
         world.set<RenderResources>({std::make_shared<Mesh>(Mesh::generateQuad())});
         world.set<RenderView>({});
+        world.set<RenderTarget>({});
+
+        world.atfini([](flecs::world_t* world, void*)
+        {
+            const auto& target = flecs::world(world).get<RenderTarget>();
+            if (target.FBO)
+            {
+                glDeleteFramebuffers(1, &target.FBO);
+                glDeleteTextures(1, &target.colorTexture);
+                glDeleteRenderbuffers(1, &target.depthBuffer);
+            }
+        });
 
         world.system<Camera, const WorldTransform>("CameraView")
             .kind(flecs::PreStore)
             .each([](flecs::iter& it, size_t entityIdx, Camera& camera, const WorldTransform& transform)
             {
-                const auto& windowSize = it.world().get<WindowSize>();
-                if (windowSize.height == 0) return;
 
-                float aspect = float(windowSize.width) / float(windowSize.height);
+                int width;
+                int height;
+                renderSize(it.world(), width, height);
+                float aspect = float(width) / float(height);
 
                 camera.viewMatrix = glm::inverse(transform.matrix);
                 camera.projectionMatrix = glm::perspective(glm::radians(camera.fov), aspect, camera.near, camera.far);
@@ -64,8 +120,19 @@ namespace Core::ECS
             .kind(flecs::PreStore)
             .run([](flecs::iter& it)
             {
-                const auto& size = it.world().get<WindowSize>();
-                glViewport(0, 0, size.width, size.height);
+                auto& target = it.world().get_mut<RenderTarget>();
+                int width;
+                int height;
+                renderSize(it.world(), width, height);
+
+                if (target.enabled)
+                {
+                    if (width != target.width || height != target.height) resizeTarget(target, width, height);
+                    glBindFramebuffer(GL_FRAMEBUFFER, target.FBO);
+                }
+                else glBindFramebuffer(GL_FRAMEBUFFER, 0);
+
+                glViewport(0, 0, width, height);
                 glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
                 glActiveTexture(GL_TEXTURE0);
             });
@@ -103,6 +170,13 @@ namespace Core::ECS
             .run([](flecs::iter& it)
             {
                 glBindVertexArray(0);
+                if (it.world().get<RenderTarget>().enabled)
+                {
+                    const auto& size = it.world().get<RenderTarget>();
+                    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+                    glViewport(0, 0, size.width, size.height);
+                    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+                }
             });
     }
 }

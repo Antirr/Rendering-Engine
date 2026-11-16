@@ -7,10 +7,76 @@
 #include "../../../public/ecs/components/editor/EditorState.h"
 #include "../../../public/ecs/components/editor/InspectionDrawer.h"
 #include "core/Math.h"
+#include "ecs/components/Camera.h"
+#include "ecs/components/lighting/Light.h"
 #include "ecs/editor/FieldDrawers.h"
 
 namespace Core::ECS::Editor::Panels
 {
+    static bool beginPanel(EditorPanel& panel, ImGuiWindowFlags flags = 0)
+    {
+        return ImGui::Begin(panel.title.c_str(), &panel.open, flags);
+    }
+
+    static std::string uniqueName(flecs::entity parent, const std::string& base)
+    {
+        std::string name = base;
+        for (int i = 1; parent.lookup(name.c_str()); i++)
+        {
+            name = base + " (" + std::to_string(i) + ")";
+        }
+        return name;
+    }
+
+    static void drawCreateMenu(flecs::world world, EditorState& state, flecs::entity parent)
+    {
+        flecs::entity created;
+        std::string base;
+
+        if (ImGui::MenuItem("Empty"))
+        {
+            created = world.entity()
+                .add<LocalTransform>();
+
+            base = "Entity";
+        }
+        if (ImGui::MenuItem("Camera"))
+        {
+            created = world.entity()
+                .add<LocalTransform>()
+                .set(Camera{});
+
+            base = "Camera";
+        }
+        if (ImGui::BeginMenu("Light"))
+        {
+            if (ImGui::MenuItem("Directional"))
+            {
+                created = world.entity()
+                    .add<LocalTransform>()
+                    .set(Light { .type = LightType::Directional });
+
+                base = "Directional Light";
+            }
+            if (ImGui::MenuItem("Point"))
+            {
+                created = world.entity()
+                    .add<LocalTransform>()
+                    .set(Light { .type = LightType::Point });
+
+                base = "Point Light";
+            }
+
+            ImGui::EndMenu();
+        }
+
+        if (created)
+        {
+            created.child_of(parent).set_name(uniqueName(parent, base).c_str());
+            state.selected = created;
+        }
+    }
+
     static void drawEntityNode(flecs::entity entity, EditorState& state)
     {
         bool hasChildren = false;
@@ -23,9 +89,26 @@ namespace Core::ECS::Editor::Panels
         if (!hasChildren) flags |= ImGuiTreeNodeFlags_Leaf;
         if (entity == state.selected) flags |= ImGuiTreeNodeFlags_Selected;
 
-        bool open = ImGui::TreeNodeEx((void*)(uintptr_t)entity.id(), flags, "%s", entity.name().c_str());
+        bool open = ImGui::TreeNodeEx((void*)entity.id(), flags, "%s", entity.name().c_str());
 
         if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen()) state.selected = entity;
+
+        if (ImGui::BeginPopupContextItem())
+        {
+            state.selected = entity;
+            if (ImGui::BeginMenu("Create Child"))
+            {
+                drawCreateMenu(entity.world(), state, entity);
+                ImGui::EndMenu();
+            }
+            ImGui::Separator();
+            if (ImGui::MenuItem("Delete", "Del"))
+            {
+                entity.destruct();
+                state.selected = {};
+            }
+            ImGui::EndPopup();
+        }
 
         if (open)
         {
@@ -39,25 +122,38 @@ namespace Core::ECS::Editor::Panels
 
     void drawHierarchy(flecs::entity panel)
     {
-        auto& state = panel.world().get_mut<EditorState>();
+        flecs::world world = panel.world();
+        auto& state = world.get_mut<EditorState>();
 
-        if (!state.scene)
+        if (!state.scene || !state.scene.is_alive())
         {
             ImGui::TextDisabled("No Scene");
             return;
         }
 
-        auto root = state.scene;
-        if (!root || !root.is_alive())
+        if (ImGui::Button("+")) ImGui::OpenPopup("##Create");
+        if (ImGui::BeginPopup("##Create"))
         {
-            ImGui::TextDisabled("No scene loaded");
-            return;
+            drawCreateMenu(world, state, state.scene);
+            ImGui::EndPopup();
         }
+        ImGui::Separator();
 
-        root.children([&](flecs::entity child)
+        ImGui::BeginChild("##Tree");
+        state.scene.children([&](flecs::entity child)
         {
             drawEntityNode(child, state);
         });
+
+        if (ImGui::IsWindowHovered() && !ImGui::IsAnyItemHovered() && ImGui::IsMouseClicked(ImGuiMouseButton_Left))
+            state.selected = {};
+
+        if (ImGui::BeginPopupContextWindow("##EmptyCtx", ImGuiPopupFlags_MouseButtonRight | ImGuiPopupFlags_NoOpenOverItems))
+        {
+            drawCreateMenu(world, state, state.scene);
+            ImGui::EndPopup();
+        }
+        ImGui::EndChild();
     }
 
     void drawInspector(flecs::entity panel)
