@@ -172,7 +172,7 @@ namespace Core::ECS
                 glBindVertexArray(0);
                 if (it.world().get<RenderTarget>().enabled)
                 {
-                    const auto& size = it.world().get<RenderTarget>();
+                    const auto& size = it.world().get<WindowSize>();
                     glBindFramebuffer(GL_FRAMEBUFFER, 0);
                     glViewport(0, 0, size.width, size.height);
                     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
