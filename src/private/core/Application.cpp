@@ -52,8 +52,8 @@ namespace Core
 {
     static void buildOpenGlScene(flecs::world& world, flecs::entity root)
     {
-        auto modelShader = std::make_shared<Shader>("shaders/modelVertex.vs", "shaders/fragment.fs");
-        auto textureShader = std::make_shared<Shader>("shaders/modelVertex.vs", "shaders/texture.fs");
+        auto modelShader = std::make_shared<Shader>("shaders/vertex.vs", "shaders/fragment.fs");
+        auto textureShader = std::make_shared<Shader>("shaders/vertex.vs", "shaders/texture.fs");
         auto cmgtGatoTexture = std::make_shared<Texture>("assets/textures/CMGaTo_crop.png");
         auto gatoMaterial = std::make_shared<Material>(textureShader, cmgtGatoTexture);
         auto suzanneMaterial = std::make_shared<Material>(modelShader, nullptr, Color(0.8f, 0.3f, 0.2f, 1.f), 64.f);
@@ -86,8 +86,11 @@ namespace Core
             .set(ECS::Light{ .type = ECS::LightType::Point, .intensity = 15.f });
     }
 
+    Application* Application::instance = nullptr;
+
     Application::Application(int width, int height, const std::string &title)
     {
+        instance = this;
         initWindow(title, width, height);
         initWorld();
     }
@@ -98,6 +101,7 @@ namespace Core
         world.reset();
         glfwDestroyWindow(window);
         glfwTerminate();
+        if (instance == this) instance = nullptr;
     }
 
     void Application::initWindow(const std::string& title, int width, int height)

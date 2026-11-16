@@ -8,6 +8,6 @@ namespace Core
         glBindTexture(GL_TEXTURE_2D, texture->getId());
         shader->setMvp(viewProjection * modelMatrix);
         shader->setModel(modelMatrix);
-        shader->setSurface(baseColor, shininess);
+        shader->setSurface(baseColor, shininess, specularStrength);
     }
 }

@@ -1,6 +1,5 @@
 #pragma once
 
-#include "glad/glad.h"
 #include "core/Math.h"
 #include "core/Types.h"
 
@@ -16,6 +15,9 @@ namespace Core::ECS
         float range = 10.f;
         float innerAngle = 15.f;
         float outerAngle = 25.f;
+        float constant = 1.f;
+        float linear = 0.f;
+        float quadratic = 1.f;
 
         Light& operator=(const Light& otherLight) = default;
     };
@@ -27,5 +29,5 @@ namespace Core::ECS
     };
 
     constexpr int MaxLights = 16;
-    constexpr GLuint LightBlockBinding = 0;
+    constexpr unsigned int LightBlockBinding = 0;
 }

@@ -9,6 +9,7 @@ struct Light {
     vec4 direction; //xyz = forward, w = range
     vec4 color; // xyz = rgb, w/a = intensity
     vec4 spot; // x = inner, y = outer angles
+    vec4 attenuation; // x = constant, y = linear, z = quadratic
 };
 
 layout(std140) uniform LightBlock {
@@ -22,6 +23,7 @@ out vec4 FragColor;
 uniform sampler2D fTexture;
 uniform vec4 baseColor;
 uniform float shininess;
+uniform float specularStrength;
 in vec3 fPos;
 in vec3 fNor;
 in vec2 uv;
@@ -48,23 +50,28 @@ void main()
             vec3 toLight = light.position.xyz - fPos;
             float distance = length(toLight);
             lightDirection = toLight / distance;
-            float range = light.direction.w;
-            float distanceRatio = distance / range;
+
+            vec3 k = light.attenuation.xyz;
+            attenuation = 1 / max(k.x + k.y * distance + k.z * distance * distance, 0.0001);
+
+            float distanceRatio = distance / light.direction.w;
             float rangeFalloff = clamp(1.0 - pow(distanceRatio, 4.0), 0.0, 1.0);
-            attenuation = (rangeFalloff * rangeFalloff) / (distance * distance + 1);
+            attenuation *= rangeFalloff * rangeFalloff;
 
             if (type == LIGHT_TYPE_SPOT)
             {
-                vec3 spotForward = normalize(light.position.xyz);
+                vec3 spotForward = normalize(light.direction.xyz);
                 float theta = dot(-lightDirection, spotForward);
                 attenuation *= smoothstep(light.spot.y, light.spot.x, theta);
             }
         }
 
-        float diffuse = max(dot(normal, lightDirection), 0.0);
+        float NDotL = dot(normal, lightDirection);
+        float diffuse = max(NDotL, 0.0);
+        float facesLight = step(0.0, NDotL); // no highlight on backside
+
         vec3 halfwayDirection = normalize(lightDirection + viewDirection);
-        float facesLight = step(0.0, dot(normal, lightDirection)); // no highlight on backside
-        float specular = pow(max(dot(normal, halfwayDirection), 0.0), 32.0) * step(0.0, dot(normal, lightDirection));
+        float specular = pow(max(dot(normal, halfwayDirection), 0.0), max(shininess, 1.0)) * facesLight * specularStrength;
 
         vec3 radiance = light.color.rgb * light.color.a * attenuation;
         result += (albedo * diffuse + specular) * radiance;

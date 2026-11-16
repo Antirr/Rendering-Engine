@@ -8,6 +8,7 @@
 #include "ecs/components/WorldTransform.h"
 #include "ecs/components/rendering/MeshRenderer.h"
 #include "ecs/components/rendering/RenderResources.h"
+#include "ecs/components/rendering/RenderSettings.h"
 #include "ecs/components/rendering/RenderTarget.h"
 #include "ecs/components/rendering/RenderView.h"
 #include "ecs/components/rendering/SpriteRenderer.h"
@@ -83,10 +84,13 @@ namespace Core::ECS
         world.component<MeshRenderer>();
         world.component<SpriteRenderer>()
             .member("doubleSided", &SpriteRenderer::doubleSided);
+        world.component<RenderSettings>()
+            .member("Wireframe", &RenderSettings::wireframe);
 
         world.set<RenderResources>({std::make_shared<Mesh>(Mesh::generateQuad())});
         world.set<RenderView>({});
         world.set<RenderTarget>({});
+        world.set<RenderSettings>({});
 
         world.atfini([](flecs::world_t* world, void*)
         {
@@ -134,6 +138,7 @@ namespace Core::ECS
 
                 glViewport(0, 0, width, height);
                 glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+                glPolygonMode(GL_FRONT_AND_BACK, it.world().get<RenderSettings>().wireframe ? GL_LINE : GL_FILL);
                 glActiveTexture(GL_TEXTURE0);
             });
 
@@ -169,6 +174,7 @@ namespace Core::ECS
             .kind(flecs::OnStore)
             .run([](flecs::iter& it)
             {
+                glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
                 glBindVertexArray(0);
                 if (it.world().get<RenderTarget>().enabled)
                 {

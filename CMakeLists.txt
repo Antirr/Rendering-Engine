@@ -85,6 +85,7 @@ add_executable(RenderingEngine
         src/public/ecs/editor/FieldDrawers.h
         src/private/ecs/editor/FieldDrawers.cpp
         src/public/ecs/components/rendering/RenderTarget.h
+        src/public/ecs/components/rendering/RenderSettings.h
 )
 
 target_include_directories(RenderingEngine PRIVATE

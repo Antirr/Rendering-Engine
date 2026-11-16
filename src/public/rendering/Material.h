@@ -14,11 +14,12 @@ namespace Core
             std::shared_ptr<Texture> texture;
 
         public:
-            Material(std::shared_ptr<Shader> shader, std::shared_ptr<Texture> texture = nullptr, Color baseColor = Color::White, float shininess = 32.f)
-                : shader(std::move(shader)), texture(texture ? texture : Texture::empty()), baseColor(baseColor), shininess(shininess) {}
+            Material(std::shared_ptr<Shader> shader, std::shared_ptr<Texture> texture = nullptr, Color baseColor = Color::White, float shininess = 32.f, float specularStrength = 0.5f)
+                : shader(std::move(shader)), texture(texture ? texture : Texture::empty()), baseColor(baseColor), shininess(shininess), specularStrength(specularStrength) {}
 
             Color baseColor;
             float shininess = 32.f;
+            float specularStrength = 0.5f;
 
             void bind(const Matrix4& viewProjection, const Matrix4& modelMatrix);
     };

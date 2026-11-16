@@ -15,6 +15,7 @@ namespace Core
         private:
             GLFWwindow* window = nullptr;
             std::unique_ptr<flecs::world> world;
+            static Application* instance;
 
         public:
             Application(int width, int height, const std::string& title);
@@ -24,6 +25,8 @@ namespace Core
             Application& operator=(const Application&) = delete;
             Application(Application&&) = delete;
             Application& operator=(Application&&) = delete;
+
+            static Application& Instance() { return *instance; }
 
             void run();
 
