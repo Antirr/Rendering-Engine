@@ -2,17 +2,21 @@
 
 #include <glm/gtc/quaternion.hpp>
 
-#include "imgui.h"
+#include "imgui_internal.h"
+#include <cstdio>
 #include "../../../public/ecs/components/LocalTransform.h"
 #include "../../../public/ecs/components/editor/EditorState.h"
 #include "../../../public/ecs/components/editor/InspectionDrawer.h"
 #include "core/Math.h"
 #include "ecs/components/Camera.h"
+#include "ecs/components/editor/EditorOnly.h"
 #include "ecs/components/lighting/Light.h"
 #include "ecs/editor/FieldDrawers.h"
 
 namespace Core::ECS::Editor::Panels
 {
+    static constexpr const char* EntityPayload = "HIERARCHY_ENTITY";
+
     static bool beginPanel(EditorPanel& panel, ImGuiWindowFlags flags = 0)
     {
         return ImGui::Begin(panel.title.c_str(), &panel.open, flags);
@@ -26,6 +30,53 @@ namespace Core::ECS::Editor::Panels
             name = base + " (" + std::to_string(i) + ")";
         }
         return name;
+    }
+
+    static bool isSelfOrDescendant(flecs::entity entity, flecs::entity ancestor)
+    {
+        for (auto parent = entity; parent; parent = parent.parent())
+        {
+            if (parent == ancestor) return true;
+        }
+        return false;
+    }
+
+    static void reparent(flecs::entity entity, flecs::entity newParent)
+    {
+        if (!entity.is_alive() || entity.parent() == newParent) return;
+        if (isSelfOrDescendant(newParent, entity)) return;
+
+        std::string name = entity.name().c_str();
+        std::string unique = uniqueName(newParent, name);
+        if (unique != name) entity.set_name(unique.c_str());
+        entity.child_of(newParent);
+    }
+
+    void beginRename(EditorState& state, flecs::entity entity)
+    {
+        state.renaming = entity;
+        state.renameFocus = true;
+        std::snprintf(state.renameBuffer, sizeof(state.renameBuffer), "%s", entity.name().c_str());
+    }
+
+    static void commitRename(EditorState& state)
+    {
+        flecs::entity entity = state.renaming;
+        state.renaming = {};
+        if (!entity.is_alive() || state.renameBuffer[0] == '\0') return;
+
+        std::string name = state.renameBuffer;
+        if (name == entity.name().c_str()) return;
+        entity.set_name(uniqueName(entity.parent(), name).c_str());
+    }
+
+    static void acceptEntityDrop(flecs::world world, flecs::entity newParent)
+    {
+        if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(EntityPayload))
+        {
+            flecs::entity dragged(world, *static_cast<const flecs::entity_t*>(payload->Data));
+            reparent(dragged, newParent);
+        }
     }
 
     static void drawCreateMenu(flecs::world world, EditorState& state, flecs::entity parent)
@@ -79,23 +130,44 @@ namespace Core::ECS::Editor::Panels
 
     static void drawEntityNode(flecs::entity entity, EditorState& state)
     {
+        flecs::world world = entity.world();
+
         bool hasChildren = false;
         entity.children([&](flecs::entity)
         {
             hasChildren = true;
         });
 
+        const bool renaming = entity == state.renaming;
+
         ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanAvailWidth;
         if (!hasChildren) flags |= ImGuiTreeNodeFlags_Leaf;
         if (entity == state.selected) flags |= ImGuiTreeNodeFlags_Selected;
 
-        bool open = ImGui::TreeNodeEx((void*)entity.id(), flags, "%s", entity.name().c_str());
+        bool open = ImGui::TreeNodeEx((void*)entity.id(), flags, "%s", renaming ? "" : entity.name().c_str());
 
         if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen()) state.selected = entity;
+        if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && !ImGui::IsItemToggledOpen())
+            beginRename(state, entity);
+
+        if (ImGui::BeginDragDropSource())
+        {
+            flecs::entity_t entityId = entity.id();
+            ImGui::SetDragDropPayload(EntityPayload, &entityId, sizeof(entityId));
+            ImGui::Text("%s", entity.name().c_str());
+            ImGui::EndDragDropSource();
+        }
+
+        if (ImGui::BeginDragDropTarget())
+        {
+            acceptEntityDrop(world, entity);
+            ImGui::EndDragDropTarget();
+        }
 
         if (ImGui::BeginPopupContextItem())
         {
             state.selected = entity;
+            if (ImGui::MenuItem("Rename", "F2")) beginRename(state, entity);
             if (ImGui::BeginMenu("Create Child"))
             {
                 drawCreateMenu(entity.world(), state, entity);
@@ -108,6 +180,22 @@ namespace Core::ECS::Editor::Panels
                 state.selected = {};
             }
             ImGui::EndPopup();
+        }
+
+        if (renaming)
+        {
+            ImGui::SameLine();
+            if (state.renameFocus)
+            {
+                ImGui::SetKeyboardFocusHere();
+                state.renameFocus = false;
+            }
+            ImGui::SetNextItemWidth(-FLT_MIN);
+
+            bool enter = ImGui::InputText("##Rename", state.renameBuffer, sizeof(state.renameBuffer),
+                        ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll);
+            if (enter || ImGui::IsItemDeactivatedAfterEdit()) commitRename(state);
+            else if (ImGui::IsItemDeactivated()) state.renaming = {};
         }
 
         if (open)
@@ -148,6 +236,12 @@ namespace Core::ECS::Editor::Panels
         if (ImGui::IsWindowHovered() && !ImGui::IsAnyItemHovered() && ImGui::IsMouseClicked(ImGuiMouseButton_Left))
             state.selected = {};
 
+        if (ImGui::BeginDragDropTargetCustom(ImGui::GetCurrentWindow()->InnerRect, ImGui::GetID("##RootDrop")))
+        {
+            acceptEntityDrop(world, state.scene);
+            ImGui::EndDragDropTarget();
+        }
+
         if (ImGui::BeginPopupContextWindow("##EmptyCtx", ImGuiPopupFlags_MouseButtonRight | ImGuiPopupFlags_NoOpenOverItems))
         {
             drawCreateMenu(world, state, state.scene);
@@ -170,7 +264,23 @@ namespace Core::ECS::Editor::Panels
             if (id.is_pair()) return;
 
             flecs::entity component = id.entity();
-            if (!ImGui::CollapsingHeader(component.name().c_str(), ImGuiTreeNodeFlags_DefaultOpen)) return;
+            if (component.has<EditorHidden>()) return;
+
+            bool expanded = ImGui::CollapsingHeader(component.name().c_str(), ImGuiTreeNodeFlags_DefaultOpen);
+
+            bool remove = false;
+            if (ImGui::BeginPopupContextItem())
+            {
+                if (ImGui::MenuItem("Remove Component"))
+                    remove = true;
+                ImGui::EndPopup();
+            }
+            if (remove)
+            {
+                state.selected.remove(id);
+                return;
+            }
+            if (!expanded) return;
 
             ImGui::PushID(reinterpret_cast<void*>(component.id()));
 
@@ -184,6 +294,32 @@ namespace Core::ECS::Editor::Panels
 
             ImGui::PopID();
         });
+
+        ImGui::Separator();
+        if (ImGui::Button("Add Component", ImVec2(ImGui::GetContentRegionAvail().x, 0)))
+            ImGui::OpenPopup("##AddComponent");
+
+        if (ImGui::BeginPopup("##AddComponent"))
+        {
+            static ImGuiTextFilter filter;
+            if (ImGui::IsWindowAppearing())
+            {
+                filter.Clear();
+                ImGui::SetKeyboardFocusHere();
+            }
+
+            filter.Draw("##Search", 220.f);
+            ImGui::Separator();
+
+            world.each([&](flecs::entity component, const ComponentMenu& menu)
+            {
+                if (state.selected.has(component)) return;
+                if (!filter.PassFilter(menu.path.c_str())) return;
+                if (ImGui::Selectable(menu.path.c_str()))
+                    state.selected.add(component);
+            });
+            ImGui::EndPopup();
+        }
 
         if (state.selected && !state.selected.is_alive()) state.selected = {};
     }

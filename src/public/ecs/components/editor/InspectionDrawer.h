@@ -8,4 +8,9 @@ namespace Core::ECS
     {
         void(*draw)(flecs::entity) = nullptr;
     };
+
+    struct ComponentMenu
+    {
+        std::string path;
+    };
 }

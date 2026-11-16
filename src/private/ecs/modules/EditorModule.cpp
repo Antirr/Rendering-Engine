@@ -4,25 +4,31 @@
 #include <GLFW/glfw3.h>
 #include <glm/gtc/quaternion.hpp>
 
-#include "imgui.h"
 #include "imgui_internal.h"
 #include "ecs/editor/DefaultPanels.h"
 #include "ecs/Phases.h"
 #include "ecs/components/Camera.h"
 #include "ecs/components/Scene.h"
 #include "ecs/components/LocalTransform.h"
+#include "ecs/components/WorldTransform.h"
 #include "ecs/components/editor/EditorCamera.h"
 #include "ecs/components/editor/EditorOnly.h"
 #include "ecs/components/editor/EditorPanel.h"
 #include "ecs/components/editor/EditorPanelFlags.h"
 #include "ecs/components/editor/EditorState.h"
 #include "ecs/components/editor/InspectionDrawer.h"
+#include "ecs/components/lighting/Light.h"
+#include "ecs/components/rendering/MeshRenderer.h"
+#include "ecs/components/rendering/RenderSettings.h"
 #include "ecs/components/rendering/RenderTarget.h"
+#include "ecs/components/rendering/SpriteRenderer.h"
 #include "ecs/components/window/WindowHandle.h"
 #include "ecs/components/window/WindowSize.h"
 #include "ecs/editor/FieldDrawers.h"
 #include "ecs/modules/ImGuiModule.h"
+#include "ecs/modules/LightingModule.h"
 #include "ecs/modules/PhasesModule.h"
+#include "ecs/modules/RenderModule.h"
 #include "ecs/modules/TransformModule.h"
 #include "ecs/modules/WindowModule.h"
 
@@ -67,17 +73,32 @@ namespace Core::ECS
         world.import<WindowModule>();
         world.import<ImGuiModule>();
         world.import<TransformModule>();
+        world.import<LightingModule>();
+        world.import<RenderModule>();
 
         world.module<EditorModule>();
 
         world.component<EditorCamera>().add(flecs::Singleton);
         world.component<EditorPanel>();
+        world.component<EditorHidden>();
         world.component<InspectorDrawer>();
+        world.component<ComponentMenu>();
 
         world.set<EditorState>({});
         world.set<EditorCamera>({});
 
-        world.component<LocalTransform>().set(InspectorDrawer { Editor::Panels::drawTransform });
+        world.component<WorldTransform>().add<EditorHidden>();
+        world.component<LocalTransform>()
+            .set(InspectorDrawer { Editor::Panels::drawTransform })
+            .set(ComponentMenu {"Transform"});
+        world.component<MeshRenderer>().set(ComponentMenu {"Rendering/Mesh Renderer"});
+        world.component<SpriteRenderer>().set(ComponentMenu {"Rendering/Sprite Renderer"});
+        world.component<Camera>()
+            .set(ComponentMenu {"Camera"})
+            .add(flecs::With, world.component<LocalTransform>());
+        world.component<Light>()
+            .set(ComponentMenu {"Lighting/Light"})
+            .add(flecs::With, world.component<LocalTransform>());
 
         Editor::registerDefaultFieldDrawers(world);
 
@@ -126,6 +147,11 @@ namespace Core::ECS
                     {
                         world.get_mut<EditorState>().resetLayout = true;
                     }
+                    ImGui::EndMenu();
+                }
+                if (ImGui::BeginMenu("View"))
+                {
+                    ImGui::MenuItem("Wireframe", nullptr, &world.get_mut<RenderSettings>().wireframe);
                     ImGui::EndMenu();
                 }
                 ImGui::EndMainMenuBar();
@@ -235,7 +261,13 @@ namespace Core::ECS
             .run([](flecs::iter& it)
             {
                 auto& state = it.world().get_mut<EditorState>();
-                if (ImGui::GetIO().WantTextInput) return;
+                const ImGuiIO& io = ImGui::GetIO();
+                if (io.WantTextInput) return;
+
+                GLFWwindow* window = it.world().get<WindowHandle>().handle;
+                if (ImGui::IsKeyPressed(ImGuiKey_Escape, false))
+                    glfwSetWindowShouldClose(window, true);
+
                 if (!state.selected || !state.selected.is_alive()) return;
 
                 if (ImGui::IsKeyPressed(ImGuiKey_Delete, false) || ImGui::IsKeyPressed(ImGuiKey_Backspace, false))
@@ -243,6 +275,9 @@ namespace Core::ECS
                     state.selected.destruct();
                     state.selected = {};
                 }
+
+                if (ImGui::IsKeyPressed(ImGuiKey_F2, false))
+                    Editor::Panels::beginRename(state, state.selected);
             });
 
         world.system("ReadEditorInput")
@@ -256,9 +291,6 @@ namespace Core::ECS
                 cameraInput.viewInput = Vector2(0.f, 0.f);
                 cameraInput.y = 0;
                 cameraInput.fovDelta = 0.f;
-
-                if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS)
-                    glfwSetWindowShouldClose(window, true);
 
                 const ImGuiIO& io = ImGui::GetIO();
 

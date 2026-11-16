@@ -2,7 +2,6 @@
 
 namespace Core::ECS
 {
-    struct EditorOnly
-    {
-    };
+    struct EditorOnly {};
+    struct EditorHidden {};
 }
