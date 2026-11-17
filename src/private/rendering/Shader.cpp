@@ -67,13 +67,20 @@ namespace Core
         locations.mvpMatrix = glGetUniformLocation(program, "mvpMatrix");
         locations.modelMatrix = glGetUniformLocation(program, "modelMatrix");
         locations.normalMatrix = glGetUniformLocation(program, "normalMatrix");
-        locations.texture = glGetUniformLocation(program, "fTexture");
+        locations.normalFlipY = glGetUniformLocation(program, "normalFlipY");
         locations.baseColor = glGetUniformLocation(program, "baseColor");
         locations.shininess = glGetUniformLocation(program, "shininess");
         locations.specularStrength = glGetUniformLocation(program, "specularStrength");
 
         glUseProgram(program);
-        if (locations.texture != -1) glUniform1i(locations.texture, 0);
+        auto bindSampler = [this](const char* name, GLint slot)
+        {
+            const GLint location = glGetUniformLocation(program, name);
+            if (location != -1) glUniform1i(location, slot);
+        };
+        bindSampler("albedoMap", AlbedoSlot);
+        bindSampler("specularMap", SpecularSlot);
+        bindSampler("normalMap", NormalSlot);
 
         GLuint blockIndex = glGetUniformBlockIndex(program, "LightBlock");
 
@@ -121,10 +128,11 @@ namespace Core
         }
     }
 
-    void Shader::setSurface(const Color &baseColor, float shininess, float specularStrength) const
+    void Shader::setSurface(const Color &baseColor, float shininess, float specularStrength, bool flipNormalY) const
     {
         if (locations.baseColor != -1) glUniform4fv(locations.baseColor, 1, &baseColor.r);
         if (locations.shininess != -1) glUniform1f(locations.shininess, shininess);
         if (locations.specularStrength != -1) glUniform1f(locations.specularStrength, specularStrength);
+        if (locations.normalFlipY != -1) glUniform1f(locations.normalFlipY, flipNormalY ? -1.f : 1.f);
     }
 }

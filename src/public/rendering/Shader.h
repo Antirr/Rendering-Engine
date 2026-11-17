@@ -4,9 +4,17 @@
 
 #include "glad/glad.h"
 #include "core/Math.h"
+#include "core/Types.h"
 
 namespace Core
 {
+    enum TextureSlot : GLint
+    {
+        AlbedoSlot = 0,
+        SpecularSlot = 1,
+        NormalSlot = 2
+    };
+
     class Shader
     {
         private:
@@ -15,7 +23,7 @@ namespace Core
                 GLint mvpMatrix = -1;
                 GLint modelMatrix = -1;
                 GLint normalMatrix = -1;
-                GLint texture = -1;
+                GLint normalFlipY = -1;
                 GLint baseColor = -1;
                 GLint shininess = -1;
                 GLint specularStrength = -1;
@@ -36,6 +44,6 @@ namespace Core
             void use() const;
             void setMvp(const Matrix4& mvp) const;
             void setModel(const Matrix4& model) const;
-            void setSurface(const Color& baseColor, float shininess, float specularStrength) const;
+            void setSurface(const Color& baseColor, float shininess, float specularStrength, bool flipNormalY) const;
     };
 }

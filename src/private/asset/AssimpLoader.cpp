@@ -10,7 +10,7 @@ namespace Core
     Model AssimpLoader::loadModel(const std::string& path)
     {
         Assimp::Importer import;
-        const aiScene *scene = import.ReadFile(path, aiProcess_Triangulate | aiProcess_FlipUVs | aiProcess_GenNormals | aiProcess_MakeLeftHanded);
+        const aiScene *scene = import.ReadFile(path, aiProcess_Triangulate | aiProcess_FlipUVs | aiProcess_GenNormals | aiProcess_CalcTangentSpace | aiProcess_MakeLeftHanded);
 
         if(!scene || scene->mFlags & AI_SCENE_FLAGS_INCOMPLETE || !scene->mRootNode)
         {
@@ -43,7 +43,8 @@ namespace Core
     {
         std::vector<Vertex> vertices;
         std::vector<GLuint> indices;
-        glm::vec2 uvs(0, 0);
+        Vector2 uvs(0, 0);
+
         for(unsigned int i = 0; i < mesh->mNumVertices; i++)
         {
             if (mesh->mTextureCoords[0] != nullptr)
@@ -57,7 +58,23 @@ namespace Core
                 uvs.x = 0.0f;
                 uvs.y = 0.0f;
             }
-            vertices.emplace_back(glm::vec3(mesh->mVertices[i].x, mesh->mVertices[i].y, mesh->mVertices[i].z), glm::vec3(mesh->mNormals[i].x, mesh->mNormals[i].y, mesh->mNormals[i].z), uvs);
+            const Vector3 position = Vector3(mesh->mVertices[i].x, mesh->mVertices[i].y, mesh->mVertices[i].z);
+            const Vector3 normal = Vector3(mesh->mNormals[i].x, mesh->mNormals[i].y, mesh->mNormals[i].z);
+
+            Vector4 tangent;
+            if (mesh->HasTangentsAndBitangents())
+            {
+                const Vector3 t = Vector3(mesh->mTangents[i].x, mesh->mTangents[i].y, mesh->mTangents[i].z);
+                const Vector3 b = Vector3(mesh->mBitangents[i].x, mesh->mBitangents[i].y, mesh->mBitangents[i].z);
+                const float handedness = glm::dot(glm::cross(normal, t), b) < 0.f ? -1.0f : 1.0f;
+                tangent = Vector4(t, handedness);
+            }
+            else // assmip couldnt compute tangents
+            {
+                const Vector3 axis = std::abs(normal.x) < 0.9f ? Vector3(1.f, 0.f, 0.f) : Vector3(0.f, 1.f, 0.f);
+                tangent = Vector4(glm::normalize(glm::cross(axis, normal)), 1.f);
+            }
+            vertices.emplace_back(position, normal, uvs, tangent);
         }
         aiFace face;
         for (unsigned int i = 0; i < mesh->mNumFaces; i++)

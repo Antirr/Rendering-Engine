@@ -15,6 +15,7 @@ namespace Core
         private:
             GLFWwindow* window = nullptr;
             std::unique_ptr<flecs::world> world;
+            flecs::entity sceneRoot;
             static Application* instance;
 
         public:
@@ -27,6 +28,8 @@ namespace Core
             Application& operator=(Application&&) = delete;
 
             static Application& Instance() { return *instance; }
+
+            void loadScene(int index);
 
             void run();
 

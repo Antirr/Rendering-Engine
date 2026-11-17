@@ -6,6 +6,7 @@
 #include <fstream>
 #include <sstream>
 #include <algorithm>
+#include <utility>
 #include <glm/ext/matrix_clip_space.hpp>
 #include <glm/ext/matrix_transform.hpp>
 
@@ -86,6 +87,46 @@ namespace Core
             .set(ECS::Light{ .type = ECS::LightType::Point, .intensity = 15.f });
     }
 
+    static void buildNormalMapScene(flecs::world& world, flecs::entity root)
+    {
+        auto modelShader = std::make_shared<Shader>("shaders/vertex.vs", "shaders/fragment.fs");
+
+        auto brickAlbedo = std::make_shared<Texture>("assets/textures/brick_albedo.png");
+        auto brickSpecular = std::make_shared<Texture>("assets/textures/brick_specular.png");
+        auto brickNormal = std::make_shared<Texture>("assets/textures/brick_normal.png");
+
+        auto brickMaterial = std::make_shared<Material>(modelShader, brickAlbedo, Color::White, 32.f, 1.f);
+        brickMaterial->setSpecularMap(brickSpecular);
+        brickMaterial->setNormalMap(brickNormal);
+
+        auto camera = world.entity("Camera")
+            .set(ECS::LocalTransform{Vector3(0.f, 0.f, -6.f)})
+            .set(ECS::Camera{})
+            .add<ECS::ActiveCamera>();
+
+        world.entity("BrickWall")
+            .child_of(root)
+            .set(ECS::LocalTransform { Vector3(0.f, 0.f, 0.f), Quaternion(), Vector3(3.f, 3.f, 1.f) })
+            .set(ECS::SpriteRenderer { brickMaterial, false });
+
+        world.entity("Point Light")
+            .child_of(root)
+            .set(ECS::LocalTransform { .position = Vector3(0.f, 2.f, -1.5f) })
+            .set(ECS::Light { .type = ECS::LightType::Point, .intensity = 8.f });
+    }
+
+    struct SceneDefinition
+    {
+        const char* name;
+        void (*build)(flecs::world& world, flecs::entity root);
+    };
+
+    constexpr SceneDefinition Scenes[] =
+    {
+        {"OpenGL Test", buildOpenGlScene},
+        {"Normal Mapping", buildNormalMapScene },
+    };
+
     Application* Application::instance = nullptr;
 
     Application::Application(int width, int height, const std::string &title)
@@ -146,10 +187,26 @@ namespace Core
         world->import<ECS::LightingModule>();
         world->import<ECS::EditorModule>();
 
-        auto sceneRoot = world->entity("Scene")
-            .set(ECS::Scene{"OpenGlTest"});
+        ECS::SceneList sceneList;
+        for (const auto& scene : Scenes)
+        {
+            sceneList.names.emplace_back(scene.name);
+        }
+        world->set(sceneList);
 
-        buildOpenGlScene(*world, sceneRoot);
+        loadScene(0);
+    }
+
+    void Application::loadScene(int index)
+    {
+        if (index < 0 || index >= static_cast<int>(std::size(Scenes))) return;
+        if (sceneRoot && sceneRoot.is_alive()) sceneRoot.destruct();
+
+        sceneRoot = world->entity("Scene")
+            .set(ECS::Scene { Scenes[index].name });
+        Scenes[index].build(*world, sceneRoot);
+
+        world->get_mut<ECS::SceneList>().current = index;
     }
 
     void Application::run()
@@ -165,6 +222,11 @@ namespace Core
 
             glfwPollEvents();
             world->progress(deltaTime);
+
+            const int requestedSceneIndex = std::exchange(world->get_mut<ECS::SceneList>().requested, -1);
+            if (requestedSceneIndex != -1 && requestedSceneIndex != world->get<ECS::SceneList>().current)
+                loadScene(requestedSceneIndex);
+
             glfwSwapBuffers(window);
         }
     }

@@ -154,6 +154,15 @@ namespace Core::ECS
                     ImGui::MenuItem("Wireframe", nullptr, &world.get_mut<RenderSettings>().wireframe);
                     ImGui::EndMenu();
                 }
+                if (auto* scenes = world.try_get_mut<SceneList>(); scenes && ImGui::BeginMenu("Scene"))
+                {
+                    for (int i = 0; i < static_cast<int>(scenes->names.size()); i++)
+                    {
+                        if (ImGui::MenuItem(scenes->names[i].c_str(), nullptr, i == scenes->current))
+                            scenes->requested = i;
+                    }
+                    ImGui::EndMenu();
+                }
                 ImGui::EndMainMenuBar();
             });
 

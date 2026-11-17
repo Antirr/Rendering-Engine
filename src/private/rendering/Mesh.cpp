@@ -32,6 +32,8 @@ namespace Core
         glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void *) offsetof(Vertex, normal));
         glEnableVertexAttribArray(2);
         glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void *) offsetof(Vertex, uv));
+        glEnableVertexAttribArray(3);
+        glVertexAttribPointer(3, 4, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void *) offsetof(Vertex, tangent));
         glBindVertexArray(0);
     }
 
@@ -59,44 +61,18 @@ namespace Core
 
     Mesh Mesh::generateQuad()
     {
-        const Vector3 pos[] =
-        {
-                Vector3(-1.0f, -1.0f, 0.0f),
-                Vector3(1.0f, -1.0f, 0.0f),
-                Vector3(-1.0f, 1.0f, 0.0f),
-                Vector3(1.0f, -1.0f, 0.0f),
-                Vector3(1.0f, 1.0f, 0.0f),
-                Vector3(-1.0f, 1.0f, 0.0f),
-        };
+        const Vector3 normal = Vector3(0.0f, 0.0f, -1.0f);
+        const Vector4 tangent = Vector4(1.0f, 0.0f, 0.0f, -1.0f);
 
-        const Vector3 normals[] =
-        {
-                Vector3(0.0f, 0.0f, 1.0f),
-                Vector3(0.0f, 0.0f, 1.0f),
-                Vector3(0.0f, 0.0f, 1.0f),
-                Vector3(0.0f, 0.0f, 1.0f),
-                Vector3(0.0f, 0.0f, 1.0f),
-                Vector3(0.0f, 0.0f, 1.0f)
-        };
+        std::vector<Vertex> vertices;
+        vertices.reserve(4);
+        vertices.emplace_back(Vector3(-1.f, -1.f, 0.f), normal, Vector2(0.f, 1.f), tangent);
+        vertices.emplace_back(Vector3(1.f, -1.f, 0.f), normal, Vector2(1.f, 1.f), tangent);
+        vertices.emplace_back(Vector3(1.f, 1.f, 0.f), normal, Vector2(1.f, 0.f), tangent);
+        vertices.emplace_back(Vector3(-1.f, 1.f, 0.f), normal, Vector2(0.f, 0.f), tangent);
 
-        const Vector2 uvs[] =
-        {
-                Vector2(0, 0),
-                Vector2(1, 0),
-                Vector2(0, 1),
-                Vector2(1, 0),
-                Vector2(1, 1),
-                Vector2(0, 1)
-        };
-        const std::vector<GLuint> indices = {0, 1, 2, 3, 4, 5};
-
-        std::vector<Vertex> vertexVector;
-        vertexVector.reserve(6);
-        for (int i = 0; i < 6; ++i)
-        {
-            vertexVector.emplace_back(pos[i], normals[i], uvs[i]);
-        }
-        return Mesh(vertexVector, indices);
+        const std::vector<GLuint> indices = {0, 1, 2, 0, 2, 3};
+        return Mesh(vertices, indices);
     }
 
     void Mesh::render()

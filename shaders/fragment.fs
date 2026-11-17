@@ -20,20 +20,29 @@ layout(std140) uniform LightBlock {
 };
 
 out vec4 FragColor;
-uniform sampler2D fTexture;
+uniform sampler2D albedoMap;
+uniform sampler2D specularMap;
+uniform sampler2D normalMap;
 uniform vec4 baseColor;
 uniform float shininess;
 uniform float specularStrength;
+uniform float normalFlipY;
 in vec3 fPos;
-in vec3 fNor;
 in vec2 uv;
+in mat3 fTBN;
 
 void main()
 {
-    vec4 surfaceColor = baseColor * texture(fTexture, uv);
-
+    vec4 surfaceColor = baseColor * texture(albedoMap, uv);
     vec3 albedo = surfaceColor.rgb;
-    vec3 normal = normalize(fNor);
+
+    vec3 tangentNormal = texture(normalMap, uv).rgb * 2.0 - 1.0; // [0,1] -> [-1, 1]
+    tangentNormal.y *= normalFlipY;
+    vec3 normal = normalize(fTBN * tangentNormal);
+    if (!gl_FrontFacing) normal = -normal;
+
+    float specularMask = texture(specularMap, uv).r;
+
     vec3 viewDirection = normalize(cameraPosition.xyz - fPos);
     vec3 result = albedo * ambient.rgb;
 
@@ -71,7 +80,8 @@ void main()
         float facesLight = step(0.0, NDotL); // no highlight on backside
 
         vec3 halfwayDirection = normalize(lightDirection + viewDirection);
-        float specular = pow(max(dot(normal, halfwayDirection), 0.0), max(shininess, 1.0)) * facesLight * specularStrength;
+        float specular = pow(max(dot(normal, halfwayDirection), 0.0), max(shininess, 1.0))
+                        * facesLight * specularStrength * specularMask;
 
         vec3 radiance = light.color.rgb * light.color.a * attenuation;
         result += (albedo * diffuse + specular) * radiance;
